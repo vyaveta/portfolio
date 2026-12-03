@@ -2,12 +2,37 @@
 
 ## Where Siri stands today (Phase 0, built)
 
-- **Opening Siri:** the Siri icon in the menu bar, ⌥Space, Spotlight or Launchpad. On phones it appears as a sheet at the bottom of the screen.
-- **The brain:** `lib/siri.ts` matches intents in the browser. It's free, instant, works offline and needs no key.
-  - It answers questions about Adwaith from `constants/terminal.ts`, the same data the Terminal app shows: intro, skills, projects and contact.
-  - It carries out commands: open an app, dark/light mode, volume, brightness, Night Shift, Wi-Fi, Bluetooth, wallpaper, lock screen, and the résumé.
+- **Opening Siri:** the Siri icon in the menu bar or the Dock, ⌥Space, Spotlight or Launchpad. On phones it appears as a sheet at the bottom of the screen.
 - **Voice:** the mic button uses the browser's built-in speech recognition. Replies to spoken questions are read aloud with the browser's `speechSynthesis`.
 - **The contract:** every answer is a `SiriReply { text, actions?, suggestions? }`. The UI (`components/siri.tsx`) only renders replies and runs actions, so a smarter brain can replace the matcher without touching the UI.
+
+### The local brain (`lib/siri/`)
+
+A small rule-based assistant that runs entirely in the browser: free, instant, offline, and nothing leaves the page.
+
+| File | What it does |
+|---|---|
+| `index.ts` | `answer()`: cleans the question, scores every intent, runs the best one, handles chaining, memory and the fallback. Also `explain()` for debugging and `resetConversation()` |
+| `intents.ts` | Every intent: an id, example phrasings, a `score(query, memory)` from 0 to 1, and a `run()` that returns a `SiriReply` |
+| `text.ts` | Normalising (contractions, "u"→"you", "cv"→"resume"), typo-tolerant word matching, number words → digits, and parsers for durations, clock times and repeat days |
+| `knowledge.ts` | Everything Siri knows about Adwaith, read from `constants/terminal.ts` and `constants/profile.ts`: intro, skills, projects, experience, education, contact. Siri never invents facts |
+| `math.ts` | A safe expression parser (no `eval`): "15% of 240", "2 to the power of 10", "square root of 81" |
+| `types.ts` | `SiriReply`, `SiriAction`, `Intent`, `Query`, `Memory` |
+
+How it answers:
+1. **Scoring:** each intent scores the question; the highest at or above 0.5 wins.
+2. **Typos:** words of 5–7 letters may be one edit off, longer words two ("opne notse", "calculater", "skils"). Shorter words must match exactly, so "lock" never means "clock".
+3. **Chaining:** "dark mode and open notes", "night shift on, volume 30 and open music". Split on commas, "and", "then" and "also", but only when every part is a confident command, so "rock and roll" and "an hour and a half" stay whole.
+4. **Memory (5 minutes):** follow-ups like "and in London?", "turn it off", "tell me more", "next project", "open the demo", "again", or answering "For how long?" with "5 minutes".
+5. **Fallback:** "Did you mean…?" suggestions taken from the closest intent examples.
+
+What it covers:
+- **About Adwaith:** intro, what he does, skills (by category), "does he know X?" (honest no when it isn't listed), what he's learning, projects (by name or by technology), demos, experience, education, availability, contact, email/call, résumé, how this site was built.
+- **Apps and settings:** open any app (GitHub and LinkedIn open in a new tab); dark/light/auto, accent colour, volume, brightness, Night Shift, Wi-Fi, Bluetooth, Focus, Dock size, wallpaper, desktop widgets, lock screen, music.
+- **Clock:** timers ("remind me to stretch in 20 minutes"), pause/resume/cancel and time left; alarms with times, labels and repeat days ("wake me up at 6:30 on weekdays"), listing and turning them off; the stopwatch; local and world time; the date.
+- **Small talk:** greetings, jokes, coin/dice/random numbers, help, and honest answers about what Siri is.
+
+**Adding an intent:** add an object to `INTENTS` in `intents.ts` with a few `examples`, a `score` and a `run`. Set `command: true` if it can be part of a chain. New action types go in `SiriAction` and `runSiriAction()` in `components/os-experience.tsx`.
 
 What it can't do: understand anything it wasn't written for. "What's a good project to learn Rust?" gets the fallback answer.
 
@@ -57,7 +82,7 @@ Commands keep going through the matcher, so free-tier quota is only spent on rea
   - `lock_screen()`
 
   The server turns tool calls into `SiriAction`s and drops anything not on the list.
-- **Client:** add `askSiri()` in `lib/siri.ts`, which tries the matcher first, then the route. On any error or timeout (about 8 s) it uses the matcher's fallback.
+- **Client:** add `askSiri()` in `lib/siri/index.ts`, which tries the matcher first, then the route. On any error or timeout (about 8 s) it uses the matcher's fallback.
 - **Abuse limits:** a per-IP rate limit (in-memory to start), a 500-character input cap and a `max_tokens` cap of about 300. Prompts aren't logged.
 - **Env:** `GROQ_API_KEY`, `OPENROUTER_API_KEY` (optional), `SIRI_MODEL`. Document these in `.env.example`.
 
@@ -82,7 +107,7 @@ Commands keep going through the matcher, so free-tier quota is only spent on rea
 
 | File | Change |
 |---|---|
-| `lib/siri.ts` | Keep `answer()` as the fallback; add `askSiri()` and the tool → `SiriAction` mapping |
+| `lib/siri/index.ts` | Keep `answer()` as the first pass and fallback; add `askSiri()` and the tool → `SiriAction` mapping |
 | `app/api/siri/route.ts` | New: provider call, tool validation, rate limit |
 | `app/api/siri/transcribe/route.ts` | New (Phase 2): Whisper fallback |
 | `components/siri.tsx` | Streaming text, conversation history, recording fallback |

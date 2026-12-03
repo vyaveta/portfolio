@@ -10,7 +10,10 @@ import NotificationCenter, { type DesktopNotification } from "@/components/notif
 import Spotlight from "@/components/spotlight";
 import Siri from "@/components/siri";
 import ClockService from "@/components/clock-service";
-import type { Ringing } from "@/lib/clock";
+import {
+  cancelTimer, lapStopwatch, newAlarm, pauseTimer, resetStopwatch, resumeTimer, saveAlarm, startStopwatch, startTimer, stopStopwatch,
+  toggleAlarm, type Ringing,
+} from "@/lib/clock";
 import type { SiriAction } from "@/lib/siri";
 import DesktopWidgets from "@/components/widgets/desktop-widgets";
 import BatteryWidget from "@/components/widgets/battery-widget";
@@ -343,15 +346,36 @@ function Os() {
 
   /** Carries out what Siri was asked to do. */
   const runSiriAction = (action: SiriAction) => {
-    if (action.type === "open-app") {
-      const url = getApp(action.appId)?.url;
-      if (url) { window.open(url, "_blank", "noopener,noreferrer"); return; }
-      if (isMobile) { const app = getApp(action.appId); if (app) { setSiri(false); setMobileApp(app); } return; }
-      wm.openApp(action.appId);
+    switch (action.type) {
+      case "open-app": {
+        const app = getApp(action.appId);
+        if (!app) return;
+        if (app.url) { window.open(app.url, "_blank", "noopener,noreferrer"); return; }
+        if (isMobile) { setSiri(false); setMobileApp(app); return; }
+        wm.openApp(action.appId);
+        return;
+      }
+      case "settings": updateSettings(action.patch); return;
+      case "open-url":
+        // Email and phone links hand over to the mail or phone app; web links open in a new tab.
+        if (/^(mailto|tel):/.test(action.url)) window.location.href = action.url;
+        else window.open(action.url, "_blank", "noopener,noreferrer");
+        return;
+      case "lock": lock(); return;
+      case "timer":
+        if (action.op === "start") startTimer(action.ms);
+        else if (action.op === "pause") pauseTimer();
+        else if (action.op === "resume") resumeTimer();
+        else cancelTimer();
+        return;
+      case "alarm":
+        if (action.op === "add") saveAlarm({ ...newAlarm(), hour: action.hour, minute: action.minute, label: action.label, days: action.days, enabled: true });
+        else action.ids.forEach((id) => toggleAlarm(id, false));
+        return;
+      case "stopwatch":
+        ({ start: startStopwatch, stop: stopStopwatch, lap: lapStopwatch, reset: resetStopwatch })[action.op]();
+        return;
     }
-    if (action.type === "settings") updateSettings(action.patch);
-    if (action.type === "open-url") window.open(action.url, "_blank", "noopener");
-    if (action.type === "lock") lock();
   };
 
   /** An alarm or timer went off: keep a record in Notification Center. */
