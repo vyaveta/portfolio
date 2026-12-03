@@ -6,6 +6,7 @@ import AppleMenu from "@/components/menus/AppleMenu";
 import Battery from "@/components/menus/Battery";
 import ControlCenterMenu from "@/components/menus/ControlCenterMenu";
 import WifiMenu from "@/components/menus/WifiMenu";
+import WindowMenu from "@/components/menus/WindowMenu";
 import { useClock } from "@/components/widgets/use-clock";
 
 type TopBarProps = {
@@ -25,11 +26,12 @@ type TopBarProps = {
   onForceQuit: () => void;
 };
 
-type MenuName = "apple" | "wifi" | "control" | null;
+type MenuName = "apple" | "wifi" | "control" | "window" | null;
 
 export default function TopBar(props: TopBarProps) {
   const now = useClock();
   const rootRef = useRef<HTMLDivElement>(null);
+  const [windowMenuLeft, setWindowMenuLeft] = useState(0);
   const [menu, setMenu] = useState<MenuName>(null);
   useEffect(() => {
     if (!menu) return;
@@ -53,7 +55,7 @@ export default function TopBar(props: TopBarProps) {
           <button className="macos-menu-button">File</button>
           <button className="macos-menu-button">Edit</button>
           <button className="macos-menu-button">View</button>
-          <button className="macos-menu-button">Window</button>
+          <button className={`macos-menu-button${menu === "window" ? " active" : ""}`} onClick={(event) => { setWindowMenuLeft(event.currentTarget.offsetLeft); toggleMenu("window"); }} aria-expanded={menu === "window"}>Window</button>
           <button className="macos-menu-button">Help</button>
         </div>
         <div className="macos-menu-right">
@@ -65,6 +67,7 @@ export default function TopBar(props: TopBarProps) {
         </div>
       </header>
       {menu === "apple" && <AppleMenu onClose={() => setMenu(null)} onAbout={props.onOpenAbout} onOpenApp={props.onOpenApp} onPower={props.onPower} onLock={props.onLock} onForceQuit={props.onForceQuit} />}
+      {menu === "window" && <WindowMenu left={windowMenuLeft}onClose={() => setMenu(null)} />}
       {menu === "wifi" && <WifiMenu enabled={props.wifiEnabled} onToggle={props.toggleWifi} onClose={() => setMenu(null)} />}
       {menu === "control" && <ControlCenterMenu brightness={props.brightness} setBrightness={props.setBrightness} volume={props.volume} setVolume={props.setVolume} wifiEnabled={props.wifiEnabled} toggleWifi={props.toggleWifi} bluetoothEnabled={props.bluetoothEnabled} toggleBluetooth={props.toggleBluetooth} airdropEnabled={props.airdropEnabled} toggleAirdrop={props.toggleAirdrop} focusMode={props.focusMode} toggleFocus={props.toggleFocus} onClose={() => setMenu(null)} onOpenNotifications={props.onOpenNotifications} />}
     </div>

@@ -1,11 +1,9 @@
 "use client";
 
-import { useRef, useState, useEffect, type PointerEvent } from "react";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
+import { useRef, useState, useEffect } from "react";
+import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { motion } from "framer-motion";
 
-gsap.registerPlugin(useGSAP);
 
 type CalculatorMode = "basic" | "scientific" | "programmer";
 
@@ -51,38 +49,11 @@ const saveHistory = (history: CalculationHistory[]) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-100)));
 };
 
-type CalculatorWindowProps = {
-  minimized: boolean;
-  maximized: boolean;
-  onClose: () => void;
-  onMinimize: () => void;
-  onToggleMaximize: () => void;
-};
 
-export default function CalculatorWindow({
-  minimized: _minimized,
-  maximized,
-  onClose,
-  onMinimize,
-  onToggleMaximize,
-}: CalculatorWindowProps) {
-  const windowRef = useRef<HTMLElement>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    originX: number;
-    originY: number;
-  } | null>(null);
-  const resizeRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null>(null);
-  const closingRef = useRef(false);
-  const minimizingRef = useRef(false);
+export default function CalculatorWindow() {
+  const { focused } = useWindow();
+  const focusedRef = useRef(focused);
+  useEffect(() => { focusedRef.current = focused; }, [focused]);
 
   const [mode, setMode] = useState<CalculatorMode>("basic");
   const [state, setState] = useState<CalculatorState>(() => ({
@@ -104,110 +75,6 @@ export default function CalculatorWindow({
     if (state.history.length > 0) saveHistory(state.history);
   }, [state.history]);
 
-  useGSAP(() => {
-    if (!windowRef.current) return;
-    gsap.fromTo(
-      windowRef.current,
-      { autoAlpha: 0, scale: 0.94, y: 16 },
-      { autoAlpha: 1, scale: 1, y: 0, duration: 0.35, ease: "power3.out" }
-    );
-  }, { scope: windowRef });
-
-  // ── Window controls ───────────────────────────────────────────────────────
-  const closeWindow = () => {
-    if (!windowRef.current || closingRef.current || minimizingRef.current) return;
-    closingRef.current = true;
-    onClose();
-  };
-
-  const minimizeWindow = () => {
-    const el = windowRef.current;
-    const dock = document.querySelector<HTMLElement>('[data-app-id="calculator"]');
-    if (!el || minimizingRef.current || closingRef.current) return;
-    minimizingRef.current = true;
-
-    if (!dock) {
-      onMinimize();
-      return;
-    }
-
-    const w = el.getBoundingClientRect();
-    const d = dock.getBoundingClientRect();
-    gsap.to(el, {
-      autoAlpha: 0,
-      scale: 0.12,
-      x: d.left + d.width / 2 - (w.left + w.width / 2),
-      y: d.top + d.height / 2 - (w.top + w.height / 2),
-      duration: 0.3,
-      ease: "power2.in",
-      onComplete: onMinimize,
-    });
-  };
-
-  const startDrag = (e: PointerEvent<HTMLElement>) => {
-    if ((e.target as HTMLElement).closest("button")) return;
-    const el = windowRef.current;
-    if (!el) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      pointerId: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      originX: Number(gsap.getProperty(el, "x")),
-      originY: Number(gsap.getProperty(el, "y")),
-    };
-  };
-
-  const moveDrag = (e: PointerEvent<HTMLElement>) => {
-    const d = dragRef.current;
-    const el = windowRef.current;
-    if (!d || d.pointerId !== e.pointerId || !el) return;
-    gsap.set(el, {
-      x: d.originX + e.clientX - d.x,
-      y: d.originY + e.clientY - d.y,
-    });
-  };
-
-  const endDrag = (e: PointerEvent<HTMLElement>) => {
-    if (dragRef.current?.pointerId !== e.pointerId) return;
-    dragRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-  };
-
-  const startResize = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (maximized) return;
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const el = windowRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    resizeRef.current = {
-      pointerId: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      width: r.width,
-      height: r.height,
-    };
-  };
-
-  const moveResize = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const r = resizeRef.current;
-    if (!r || r.pointerId !== e.pointerId) return;
-    const w = Math.max(300, r.width + e.clientX - r.x);
-    const h = Math.max(460, r.height + e.clientY - r.y);
-    if (windowRef.current) gsap.set(windowRef.current, { width: w, height: h });
-  };
-
-  const endResize = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (resizeRef.current?.pointerId !== e.pointerId) return;
-    resizeRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-  };
 
   // ── Calculator logic ──────────────────────────────────────────────────────
   const formatDisplay = (value: number): string => {
@@ -411,6 +278,7 @@ export default function CalculatorWindow({
   // Keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!focusedRef.current) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const k = e.key;
       if (k >= "0" && k <= "9") handleNumber(k);
@@ -435,17 +303,6 @@ export default function CalculatorWindow({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [angleMode]);
-
-  // ── Layout sizes ──────────────────────────────────────────────────────────
-  const sizeStyle = maximized || isMobile
-    ? { width: "100%", height: "100%", left: 0, top: 0, transform: "none", borderRadius: 0 }
-    : {
-        width: mode === "basic" ? 380 : mode === "scientific" ? 520 : 540,
-        height: mode === "basic" ? 540 : 620,
-        left: "50%",
-        top: "50%",
-        transform: "translate(-50%, -50%)",
-      };
 
   // ── Button style helper (real macOS colors) ───────────────────────────────
   const btn = (label: string) => {
@@ -702,60 +559,8 @@ export default function CalculatorWindow({
   );
 
   return (
-    <section
-      ref={windowRef}
-      style={{
-        position: "fixed",
-        zIndex: 60,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        background: "#1c1c1e",
-        border: "1px solid rgba(255,255,255,0.12)",
-        borderRadius: maximized || isMobile ? 0 : 14,
-        boxShadow: "0 25px 60px rgba(0,0,0,0.55)",
-        ...sizeStyle,
-      }}
-      aria-label="Calculator"
-    >
-      {/* Titlebar */}
-      <header
-        style={{
-          height: 44,
-          flexShrink: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "0 14px",
-          background: "rgba(0,0,0,0.25)",
-          borderBottom: "1px solid rgba(255,255,255,0.06)",
-          cursor: "grab",
-          userSelect: "none",
-        }}
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onDoubleClick={(e) => {
-          if (!(e.target as HTMLElement).closest("button")) onToggleMaximize();
-        }}
-      >
-        {/* Traffic lights */}
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            onClick={closeWindow}
-            style={{ width: 12, height: 12, borderRadius: "50%", background: "#ff5f57", border: "none", cursor: "pointer" }}
-          />
-          <button
-            onClick={minimizeWindow}
-            style={{ width: 12, height: 12, borderRadius: "50%", background: "#febc2e", border: "none", cursor: "pointer" }}
-          />
-          <button
-            onClick={onToggleMaximize}
-            style={{ width: 12, height: 12, borderRadius: "50%", background: "#28c840", border: "none", cursor: "pointer" }}
-          />
-        </div>
-
+    <>
+      <WindowTitlebar className="calculator-titlebar">
         {/* Mode tabs */}
         <div
           style={{
@@ -790,7 +595,7 @@ export default function CalculatorWindow({
         </div>
 
         <div style={{ width: 52 }} />
-      </header>
+      </WindowTitlebar>
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         {/* History sidebar */}
@@ -986,25 +791,6 @@ export default function CalculatorWindow({
         </div>
       </div>
 
-      {/* Resize handle */}
-      {!maximized && !isMobile && (
-        <button
-          style={{
-            position: "absolute",
-            bottom: 0,
-            right: 0,
-            width: 16,
-            height: 16,
-            cursor: "nwse-resize",
-            background: "transparent",
-            border: "none",
-          }}
-          onPointerDown={startResize}
-          onPointerMove={moveResize}
-          onPointerUp={endResize}
-          onPointerCancel={endResize}
-        />
-      )}
-    </section>
+    </>
   );
 }

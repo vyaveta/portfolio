@@ -1,10 +1,8 @@
 "use client";
 
-import { useRef, useState, useEffect, type PointerEvent, type KeyboardEvent, type ChangeEvent } from "react";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
+import { useRef, useState, useEffect, type KeyboardEvent, type ChangeEvent } from "react";
+import { WindowTitlebar } from "@/components/window-manager/window";
 
-gsap.registerPlugin(useGSAP);
 
 interface Note {
   id: string;
@@ -59,25 +57,11 @@ const initialNotes: Note[] = [
   },
 ];
 
-type NotesWindowProps = {
-  minimized: boolean;
-  maximized: boolean;
-  onClose: () => void;
-  onMinimize: () => void;
-  onToggleMaximize: () => void;
-};
-
-export default function NotesWindow({ minimized, maximized, onClose, onMinimize, onToggleMaximize }: NotesWindowProps) {
-  const windowRef = useRef<HTMLElement>(null);
-  const dragRef = useRef<{ pointerId: number; x: number; y: number; originX: number; originY: number } | null>(null);
-  const resizeRef = useRef<{ pointerId: number; x: number; y: number; width: number; height: number } | null>(null);
-  const closingRef = useRef(false);
-  const minimizingRef = useRef(false);
+export default function NotesWindow() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
 
-  const [zoomed, setZoomed] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -107,107 +91,6 @@ export default function NotesWindow({ minimized, maximized, onClose, onMinimize,
     }
   }, [notes]);
 
-  useGSAP(() => {
-    if (!windowRef.current) return;
-    gsap.fromTo(
-      windowRef.current,
-      { autoAlpha: 0, scale: 0.92, y: 20 },
-      { autoAlpha: 1, scale: 1, y: 0, duration: 0.38, ease: "power3.out" },
-    );
-  }, { scope: windowRef });
-
-  const closeWindow = () => {
-    const windowElement = windowRef.current;
-    if (!windowElement || closingRef.current || minimizingRef.current) return;
-    closingRef.current = true;
-    onClose();
-  };
-
-  const minimizeWindow = () => {
-    const windowElement = windowRef.current;
-    const dockIcon = document.querySelector<HTMLElement>('[data-app-id="notes"]');
-    if (!windowElement || minimizingRef.current || closingRef.current) return;
-    minimizingRef.current = true;
-
-    if (!dockIcon) {
-      onMinimize();
-      return;
-    }
-
-    const windowBounds = windowElement.getBoundingClientRect();
-    const iconBounds = dockIcon.getBoundingClientRect();
-    gsap.to(windowElement, {
-      autoAlpha: 0,
-      scale: 0.12,
-      x: iconBounds.left + iconBounds.width / 2 - (windowBounds.left + windowBounds.width / 2),
-      y: iconBounds.top + iconBounds.height / 2 - (windowBounds.top + windowBounds.height / 2),
-      duration: 0.32,
-      ease: "power2.in",
-      onComplete: onMinimize,
-    });
-  };
-
-  const startDrag = (event: PointerEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).closest("button, input, textarea, .sidebar-resize")) return;
-    const windowElement = windowRef.current;
-    if (!windowElement) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      originX: Number(gsap.getProperty(windowElement, "x")),
-      originY: Number(gsap.getProperty(windowElement, "y")),
-    };
-    windowElement.classList.add("is-dragging");
-  };
-
-  const moveDrag = (event: PointerEvent<HTMLElement>) => {
-    const drag = dragRef.current;
-    const windowElement = windowRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || !windowElement) return;
-    gsap.set(windowElement, {
-      x: drag.originX + event.clientX - drag.x,
-      y: drag.originY + event.clientY - drag.y,
-    });
-  };
-
-  const endDrag = (event: PointerEvent<HTMLElement>) => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    windowRef.current?.classList.remove("is-dragging");
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
-
-  const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (maximized) return;
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const windowElement = windowRef.current;
-    if (!windowElement) return;
-    const rect = windowElement.getBoundingClientRect();
-    resizeRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height };
-  };
-
-  const moveResize = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const resize = resizeRef.current;
-    if (!resize || resize.pointerId !== event.pointerId) return;
-    const newWidth = Math.max(600, resize.width + event.clientX - resize.x);
-    const newHeight = Math.max(400, resize.height + event.clientY - resize.y);
-    if (windowRef.current) {
-      gsap.set(windowRef.current, { width: newWidth, height: newHeight });
-    }
-  };
-
-  const endResize = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (resizeRef.current?.pointerId !== event.pointerId) return;
-    resizeRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-  };
-
   const startSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
     event.preventDefault();
@@ -228,14 +111,6 @@ export default function NotesWindow({ minimized, maximized, onClose, onMinimize,
     if (!draggingSidebar) return;
     setDraggingSidebar(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-  };
-
-  const toggleZoom = () => {
-    const nextZoomed = !zoomed;
-    if (nextZoomed && windowRef.current) {
-      gsap.to(windowRef.current, { x: 0, y: 0, duration: 0.22, ease: "power2.out" });
-    }
-    setZoomed(nextZoomed);
   };
 
   const filteredNotes = notes
@@ -316,35 +191,9 @@ export default function NotesWindow({ minimized, maximized, onClose, onMinimize,
     }
   };
 
-  const style = maximized
-    ? undefined
-    : { width: "850px", height: "550px", left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
-
   return (
-    <section
-      ref={windowRef}
-      className={`app-window notes-window${zoomed ? " is-zoomed" : ""}${maximized ? " is-maximized" : ""}${minimized ? " is-minimized" : ""}`}
-      style={style}
-      aria-label="Notes app window"
-    >
-      <header
-        className="app-window-titlebar notes-titlebar"
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onDoubleClick={(event) => {
-          if (!(event.target as HTMLElement).closest("button, input")) onToggleMaximize();
-        }}
-      >
-        <div className="app-window-controls">
-          <button className="red" onClick={closeWindow} aria-label="Close Notes" title="Close" />
-          <button className="yellow" onClick={minimizeWindow} aria-label="Minimize Notes" title="Minimize" />
-          <button className="green" onClick={onToggleMaximize} aria-label={maximized ? "Restore" : "Full screen"} title={maximized ? "Restore" : "Full screen"} />
-        </div>
-        <strong>Notes</strong>
-        <span className="app-window-spacer" />
-      </header>
+    <>
+      <WindowTitlebar title="Notes" className="notes-titlebar" />
 
       <div className="notes-content">
         {/* Sidebar */}
@@ -614,8 +463,6 @@ export default function NotesWindow({ minimized, maximized, onClose, onMinimize,
           )}
         </article>
       </div>
-
-      {!maximized && <button className="app-window-resize" aria-label="Resize window" onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} />}
-    </section>
+    </>
   );
 }

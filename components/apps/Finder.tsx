@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useRef, useState, useEffect, type PointerEvent } from "react";
+import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
 import Image from "next/image";
+import { WindowTitlebar } from "@/components/window-manager/window";
 
-gsap.registerPlugin(useGSAP);
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 type ViewMode = "icons" | "list" | "columns";
@@ -24,13 +22,6 @@ interface FileItem {
   children?: FileItem[];
 }
 
-type FinderWindowProps = {
-  minimized: boolean;
-  maximized: boolean;
-  onClose: () => void;
-  onMinimize: () => void;
-  onToggleMaximize: () => void;
-};
 
 // ─── Mock Filesystem ─────────────────────────────────────────────────────────
 const FILESYSTEM: Record<string, FileItem[]> = {
@@ -65,7 +56,7 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       name: "Downloads",
       kind: "folder",
       date: "Today",
-      icon: "/img/icons/download.svg",
+      icon: "/img/icons/sf-icons/download.svg",
       color: "#7B68EE",
       children: [
         { id: "react-zip", name: "react-18.zip", kind: "file", ext: "zip", size: "2.1 MB", date: "Today", icon: "/images/plain.png" },
@@ -114,8 +105,8 @@ const SIDEBAR_SECTIONS = [
   {
     title: "",
     items: [
-      { id: "recents", label: "Recents", icon: "/img/icons/clock.svg" },
-      { id: "shared", label: "Shared", icon: "/img/icons/shared.svg" },
+      { id: "recents", label: "Recents", icon: "/img/icons/sf-icons/clock.svg" },
+      { id: "shared", label: "Shared", icon: "/img/icons/sf-icons/shared.svg" },
     ],
   },
   {
@@ -124,23 +115,23 @@ const SIDEBAR_SECTIONS = [
       { id: "home", label: "Adwaith", icon: "/img/icons/folder-home.png" },
       { id: "desktop", label: "Desktop", icon: "/img/icons/folder-home.png", parent: "home" },
       { id: "documents", label: "Documents", icon: "/images/folder.png", parent: "home" },
-      { id: "downloads", label: "Downloads", icon: "/img/icons/download.svg", parent: "home" },
+      { id: "downloads", label: "Downloads", icon: "/img/icons/sf-icons/download.svg", parent: "home" },
       { id: "pictures", label: "Pictures", icon: "/images/image.png", parent: "home" },
     ],
   },
   {
     title: "iCloud",
     items: [
-      { id: "icloud-drive", label: "iCloud Drive", icon: "/img/icons/cloud.svg" },
+      { id: "icloud-drive", label: "iCloud Drive", icon: "/img/icons/sf-icons/cloud.svg" },
     ],
   },
   {
     title: "Locations",
     items: [
-      { id: "macintosh-hd", label: "Macintosh HD", icon: "/img/icons/hard-drive.svg" },
-      { id: "airdrop", label: "AirDrop", icon: "/img/icons/airdrop.svg" },
-      { id: "network", label: "Network", icon: "/img/icons/network.svg" },
-      { id: "trash", label: "Trash", icon: "/img/icons/trash.svg" },
+      { id: "macintosh-hd", label: "Macintosh HD", icon: "/img/icons/sf-icons/hard-drive.svg" },
+      { id: "airdrop", label: "AirDrop", icon: "/img/icons/sf-icons/airdrop.svg" },
+      { id: "network", label: "Network", icon: "/img/icons/sf-icons/network.svg" },
+      { id: "trash", label: "Trash", icon: "/img/icons/sf-icons/trash.svg" },
     ],
   },
   {
@@ -660,7 +651,7 @@ function FinderContent() {
             gap: "4px",
           }}
         >
-          <div style={{ width: "11px", height: "11px", opacity: 0.5, backgroundColor: "currentColor", WebkitMask: "url(/img/icons/magnifying-glass.svg) center/contain no-repeat", mask: "url(/img/icons/magnifying-glass.svg) center/contain no-repeat" }} />
+          <div style={{ width: "11px", height: "11px", opacity: 0.5, backgroundColor: "currentColor", WebkitMask: "url(/img/icons/sf-icons/magnifying-glass.svg) center/contain no-repeat", mask: "url(/img/icons/sf-icons/magnifying-glass.svg) center/contain no-repeat" }} />
           <input
             placeholder="Search"
             value={search}
@@ -892,154 +883,11 @@ function FinderContent() {
 }
 
 // ─── Main Finder Window Component ─────────────────────────────────────────────
-export default function FinderWindow({ minimized, maximized, onClose, onMinimize, onToggleMaximize }: FinderWindowProps) {
-  const windowRef = useRef<HTMLElement>(null);
-  const dragRef = useRef<{ pointerId: number; x: number; y: number; originX: number; originY: number } | null>(null);
-  const resizeRef = useRef<{ pointerId: number; x: number; y: number; width: number; height: number } | null>(null);
-  const closingRef = useRef(false);
-  const minimizingRef = useRef(false);
-  const [zoomed, setZoomed] = useState(false);
-
-  useGSAP(() => {
-    if (!windowRef.current) return;
-    gsap.fromTo(
-      windowRef.current,
-      { autoAlpha: 0, scale: 0.92, y: 20 },
-      { autoAlpha: 1, scale: 1, y: 0, duration: 0.38, ease: "power3.out" },
-    );
-  }, { scope: windowRef });
-
-  const closeWindow = () => {
-    const windowElement = windowRef.current;
-    if (!windowElement || closingRef.current || minimizingRef.current) return;
-    closingRef.current = true;
-    onClose();
-  };
-
-  const minimizeWindow = () => {
-    const windowElement = windowRef.current;
-    const dockIcon = document.querySelector<HTMLElement>('[data-app-id="finder"]');
-    if (!windowElement || minimizingRef.current || closingRef.current) return;
-    minimizingRef.current = true;
-
-    if (!dockIcon) {
-      onMinimize();
-      return;
-    }
-
-    const windowBounds = windowElement.getBoundingClientRect();
-    const iconBounds = dockIcon.getBoundingClientRect();
-    gsap.to(windowElement, {
-      autoAlpha: 0,
-      scale: 0.12,
-      x: iconBounds.left + iconBounds.width / 2 - (windowBounds.left + windowBounds.width / 2),
-      y: iconBounds.top + iconBounds.height / 2 - (windowBounds.top + windowBounds.height / 2),
-      duration: 0.32,
-      ease: "power2.in",
-      onComplete: onMinimize,
-    });
-  };
-
-  const startDrag = (event: PointerEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).closest("button, input, select")) return;
-    const windowElement = windowRef.current;
-    if (!windowElement) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      originX: Number(gsap.getProperty(windowElement, "x")),
-      originY: Number(gsap.getProperty(windowElement, "y")),
-    };
-    windowElement.classList.add("is-dragging");
-  };
-
-  const moveDrag = (event: PointerEvent<HTMLElement>) => {
-    const drag = dragRef.current;
-    const windowElement = windowRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || !windowElement) return;
-    gsap.set(windowElement, {
-      x: drag.originX + event.clientX - drag.x,
-      y: drag.originY + event.clientY - drag.y,
-    });
-  };
-
-  const endDrag = (event: PointerEvent<HTMLElement>) => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    windowRef.current?.classList.remove("is-dragging");
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
-
-  const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (maximized) return;
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const windowElement = windowRef.current;
-    if (!windowElement) return;
-    const rect = windowElement.getBoundingClientRect();
-    resizeRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height };
-  };
-
-  const moveResize = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const resize = resizeRef.current;
-    if (!resize || resize.pointerId !== event.pointerId) return;
-    const newWidth = Math.max(600, resize.width + event.clientX - resize.x);
-    const newHeight = Math.max(400, resize.height + event.clientY - resize.y);
-    if (windowRef.current) {
-      gsap.set(windowRef.current, { width: newWidth, height: newHeight });
-    }
-  };
-
-  const endResize = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (resizeRef.current?.pointerId !== event.pointerId) return;
-    resizeRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-  };
-
-  const toggleZoom = () => {
-    const nextZoomed = !zoomed;
-    if (nextZoomed && windowRef.current) {
-      gsap.to(windowRef.current, { x: 0, y: 0, duration: 0.22, ease: "power2.out" });
-    }
-    setZoomed(nextZoomed);
-  };
-
-  const style = maximized
-    ? undefined
-    : { width: "900px", height: "600px", left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
-
+export default function FinderWindow() {
   return (
-    <section
-      ref={windowRef}
-      className={`app-window finder-window${zoomed ? " is-zoomed" : ""}${maximized ? " is-maximized" : ""}${minimized ? " is-minimized" : ""}`}
-      style={style}
-      aria-label="Finder window"
-    >
-      <header
-        className="app-window-titlebar finder-titlebar"
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onDoubleClick={(event) => {
-          if (!(event.target as HTMLElement).closest("button, input, select")) onToggleMaximize();
-        }}
-      >
-        <div className="app-window-controls finder-controls">
-          <button className="red" onClick={closeWindow} aria-label="Close Finder" title="Close" />
-          <button className="yellow" onClick={minimizeWindow} aria-label="Minimize Finder" title="Minimize" />
-          <button className="green" onClick={onToggleMaximize} aria-label={maximized ? "Restore" : "Full screen"} title={maximized ? "Restore" : "Full screen"} />
-        </div>
-        <strong>Finder</strong>
-        <span className="app-window-spacer finder-spacer" />
-      </header>
+    <>
+      <WindowTitlebar title="Finder" className="finder-titlebar" />
       <FinderContent />
-      {!maximized && <button className="app-window-resize" aria-label="Resize window" onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} />}
-    </section>
+    </>
   );
 }

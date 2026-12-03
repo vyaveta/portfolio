@@ -1,0 +1,235 @@
+/*
+ * Window manager + shared design tokens.
+ * Not inside a @layer on purpose: these rules win over the older per-app window styles in macosstyle.css.
+ */
+
+:root {
+  --menu-bar-height: 32px;
+  --accent: #0a84ff;
+
+  --window-radius: 12px;
+  --window-border: rgba(255, 255, 255, 0.55);
+  --window-shadow: 0 22px 70px 4px rgba(0, 0, 0, 0.32), 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+  --window-shadow-inactive: 0 12px 36px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.16);
+  --glass-bg: rgba(255, 255, 255, 0.75);
+
+  --traffic-close: #ff5f57;
+  --traffic-minimize: #febc2e;
+  --traffic-zoom: #28c840;
+  --traffic-inactive: #d4d4d6;
+  --traffic-glyph: rgba(0, 0, 0, 0.55);
+
+  --ease-out-mac: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ─── Window shell ───────────────────────────────────────────────────────── */
+.app-window {
+  position: fixed;
+  border-radius: var(--window-radius);
+  border-color: var(--window-border);
+  /* Older per-app styles centre windows with `translate`; position now comes from left/top only. */
+  translate: none;
+  box-shadow: var(--window-shadow);
+  transition:
+    left 0.24s var(--ease-out-mac),
+    top 0.24s var(--ease-out-mac),
+    width 0.24s var(--ease-out-mac),
+    height 0.24s var(--ease-out-mac),
+    box-shadow 0.2s ease;
+}
+
+.app-window.is-interacting {
+  transition: box-shadow 0.2s ease;
+  user-select: none;
+}
+
+.app-window.is-inactive {
+  box-shadow: var(--window-shadow-inactive);
+}
+
+/* Zoomed windows keep their corners, like macOS "Fill". */
+.app-window.is-maximized {
+  border-radius: var(--window-radius);
+  border-width: 1px;
+}
+
+.app-window.is-minimized {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.app-window.is-mobile {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  z-index: 40;
+  transition: none;
+}
+
+.app-window-titlebar {
+  cursor: default;
+}
+
+.app-window-titlebar:active {
+  cursor: default;
+}
+
+.app-window.is-inactive .app-window-titlebar > strong {
+  opacity: 0.55;
+}
+
+.app-window-back {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 15px;
+  color: var(--accent);
+}
+
+/* ─── Traffic lights ─────────────────────────────────────────────────────── */
+.app-window-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-window-controls button {
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
+}
+
+.app-window-controls .red { background: var(--traffic-close); }
+.app-window-controls .yellow { background: var(--traffic-minimize); }
+.app-window-controls .green { background: var(--traffic-zoom); }
+
+.app-window-controls svg {
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  fill: none;
+  stroke: var(--traffic-glyph);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.app-window-controls svg.filled {
+  fill: var(--traffic-glyph);
+  stroke: none;
+}
+
+/* Glyphs show while the pointer is over the group, like macOS. */
+.app-window-controls:hover svg {
+  opacity: 1;
+}
+
+.app-window.is-inactive .app-window-controls:not(:hover) button {
+  background: var(--traffic-inactive);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+/* ─── Resize handles ─────────────────────────────────────────────────────────
+ * They live on an unclipped frame that mirrors the window, so they reach a few pixels
+ * past the edges and rounded corners, like macOS. Cursor only, no visible highlight. */
+.window-resize-frame {
+  position: fixed;
+  pointer-events: none;
+}
+
+.window-resize-frame .resize-handle {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+  touch-action: none;
+}
+
+.window-resize-frame .resize-handle:hover { background: transparent; }
+
+.window-resize-frame .resize-handle.n { top: -4px; left: 10px; right: 10px; bottom: auto; width: auto; height: 8px; cursor: ns-resize; }
+.window-resize-frame .resize-handle.s { bottom: -4px; left: 10px; right: 10px; top: auto; width: auto; height: 8px; cursor: ns-resize; }
+.window-resize-frame .resize-handle.e { right: -4px; top: 10px; bottom: 10px; left: auto; height: auto; width: 8px; cursor: ew-resize; }
+.window-resize-frame .resize-handle.w { left: -4px; top: 10px; bottom: 10px; right: auto; height: auto; width: 8px; cursor: ew-resize; }
+.window-resize-frame .resize-handle.nw { top: -5px; left: -5px; right: auto; bottom: auto; width: 16px; height: 16px; cursor: nwse-resize; }
+.window-resize-frame .resize-handle.ne { top: -5px; right: -5px; left: auto; bottom: auto; width: 16px; height: 16px; cursor: nesw-resize; }
+.window-resize-frame .resize-handle.sw { bottom: -5px; left: -5px; right: auto; top: auto; width: 16px; height: 16px; cursor: nesw-resize; }
+.window-resize-frame .resize-handle.se { bottom: -5px; right: -5px; left: auto; top: auto; width: 16px; height: 16px; cursor: nwse-resize; }
+
+/* ─── Snap preview while dragging to a screen edge ───────────────────────── */
+.window-snap-preview {
+  position: fixed;
+  z-index: 45;
+  border-radius: var(--window-radius);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  animation: window-snap-in 0.16s var(--ease-out-mac) both;
+}
+
+@keyframes window-snap-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ─── Calculator (dark window) ───────────────────────────────────────────── */
+.app-window.calculator-window {
+  background: #1c1c1e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app-window-titlebar.calculator-titlebar {
+  height: 44px;
+  padding: 0 14px;
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.calculator-window .app-window-controls button {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.app-window.calculator-window.is-inactive .app-window-controls:not(:hover) button {
+  background: #4a4a4d;
+}
+
+/* ─── Dock: running-app indicator ────────────────────────────────────────── */
+.dock-running-dot {
+  width: 4px;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.dock-running-dot.is-visible {
+  opacity: 1;
+}
+
+/* ─── Menu bar: Window menu ──────────────────────────────────────────────── */
+.window-menu {
+  top: var(--menu-bar-height);
+  width: 15rem;
+}
+
+.window-menu-check {
+  display: inline-block;
+  width: 14px;
+  font-size: 10px;
+}
+
+/* Boot and lock screens sit above the desktop, which stays mounted underneath while locked. */
+.os-boot-screen { z-index: 300; }
+.os-login-screen { z-index: 290; }
