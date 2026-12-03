@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover } from "@/components/menus/base";
+import { updateSettings } from "@/lib/settings";
 
 type ContextMenuProps = { x: number; y: number; show: boolean; onClose: () => void; onOpenApp: (id: string) => void };
 
@@ -22,7 +23,7 @@ export default function ContextMenu({ x, y, show, onClose, onOpenApp }: ContextM
         <MenuItemGroup>
           <MenuItem disabled>New Folder</MenuItem>
           <MenuItem disabled>Get Info</MenuItem>
-          <MenuItem onClick={() => { onOpenApp("system-settings"); onClose(); }}>Change Desktop Background…</MenuItem>
+          <MenuItem onClick={() => { updateSettings({ settingsPanel: "wallpaper" }); onOpenApp("system-settings"); onClose(); }}>Change Desktop Background…</MenuItem>
         </MenuItemGroup>
         <MenuDivider />
         <MenuItemGroup>

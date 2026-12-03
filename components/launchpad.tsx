@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
-import type { WindowApp } from "@/components/app-window";
+import type { AppDefinition as WindowApp } from "@/constants/apps";
 
 type LaunchpadProps = { apps: WindowApp[]; onClose: () => void; onOpen: (app: WindowApp) => void };
 

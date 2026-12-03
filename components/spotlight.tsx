@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Search } from "lucide-react";
-import type { WindowApp } from "@/components/app-window";
+import type { AppDefinition as WindowApp } from "@/constants/apps";
 
 type SpotlightProps = { show: boolean; apps: WindowApp[]; onClose: () => void; onOpen: (app: WindowApp) => void };
 

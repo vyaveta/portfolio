@@ -1,34 +1,24 @@
 "use client";
 
-import { useRef } from "react";
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { dockApps } from "@/constants";
-import NotesWindow from "@/components/notes-window";
+import { DOCK_APPS, type AppId } from "@/constants/apps";
+import { useWindowManager } from "@/components/window-manager/store";
+import { useSettings } from "@/lib/settings";
 
-type DockProps = { onLaunch?: (id: string) => void };
+type DockProps = { onLaunch: (id: AppId) => void };
 
 gsap.registerPlugin(useGSAP);
 
-const dockAssetPaths: Record<string, string> = {
-  finder: "/images/finder.png",
-  safari: "/img/icons/safari.png",
-  photos: "/img/icons/photos.png",
-  contact: "/images/contact.png",
-  terminal: "/img/icons/terminal.png",
-  notes: "/img/icons/notes.png",
-  spotify: "/img/icons/spotify.png",
-  calculator: "/img/icons/calculator.png",
-  trash: "/images/trash.png",
-};
-
 export default function Dock({ onLaunch }: DockProps) {
   const dockRef = useRef<HTMLElement>(null);
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [noteTitle, setNoteTitle] = useState("Welcome to Notes");
-  const [noteBody, setNoteBody] = useState("A quiet place for ideas, plans, and everything you want to remember.\n\nStart typing here…");
+  const { isRunning } = useWindowManager();
+  const { dockMagnification, dockMagnificationAmount } = useSettings();
+  /** Read inside the pointer handler, so changing it in System Settings needs no re-setup. */
+  const magnifyRef = useRef(0);
+  useEffect(() => { magnifyRef.current = dockMagnification ? dockMagnificationAmount : 0; }, [dockMagnification, dockMagnificationAmount]);
 
   useGSAP(() => {
     const dock = dockRef.current;
@@ -58,7 +48,6 @@ export default function Dock({ onLaunch }: DockProps) {
         },
       );
     } else {
-      // Ensure icons are visible when reduced motion is enabled
       gsap.set(icons, { autoAlpha: 1, scale: 1, y: 0 });
       gsap.set(dock, { autoAlpha: 1, y: 0 });
     }
@@ -70,17 +59,17 @@ export default function Dock({ onLaunch }: DockProps) {
         const distance = Math.abs(pointerX - (bounds.left + bounds.width / 2));
         const influence = Math.max(0, 1 - distance / 115);
         gsap.to(icon, {
-          scale: 1 + influence * 0.55,
-          y: -influence * 17,
+          scale: 1 + influence * magnifyRef.current,
+          y: -influence * 30 * magnifyRef.current,
           duration: 0.22,
           ease: "power3.out",
-          overwrite: true,
+          overwrite: "auto",
         });
       });
     };
 
     const reset = () => {
-      gsap.to(icons, { scale: 1, y: 0, duration: 0.28, ease: "power3.out", overwrite: true });
+      gsap.to(icons, { scale: 1, y: 0, duration: 0.28, ease: "power3.out", overwrite: "auto" });
     };
 
     dock.addEventListener("pointermove", magnify);
@@ -92,47 +81,46 @@ export default function Dock({ onLaunch }: DockProps) {
     };
   }, { scope: dockRef });
 
+  /** The launch bounce plays on the icon image, so it doesn't fight the magnification on the button. */
+  const bounce = (button: HTMLElement) => {
+    const image = button.querySelector("img");
+    if (!image || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.timeline()
+      .to(image, { y: -22, duration: 0.22, ease: "power2.out" })
+      .to(image, { y: 0, duration: 0.24, ease: "bounce.out" })
+      .to(image, { y: -10, duration: 0.16, ease: "power2.out" })
+      .to(image, { y: 0, duration: 0.2, ease: "bounce.out" });
+  };
+
   return (
-    <>
-      {notesOpen && (
-        <NotesWindow
-          onClose={() => setNotesOpen(false)}
-          onMinimize={() => setNotesOpen(false)}
-          title={noteTitle}
-          body={noteBody}
-          onTitleChange={setNoteTitle}
-          onBodyChange={setNoteBody}
-        />
-      )}
-      <nav id="dock" ref={dockRef} aria-label="Dock">
-        <div className="dock-container">
-          {dockApps.map((app, index) => (
+    <nav id="dock" ref={dockRef} aria-label="Dock">
+      <div className="dock-container">
+        {DOCK_APPS.map((app) => {
+          const running = isRunning(app.id);
+          const disabled = app.id === "trash";
+          return (
             <div className="dock-item" key={app.id}>
-              {index === dockApps.length - 1 && <span className="dock-divider" aria-hidden="true" />}
+              {app.id === "trash" && <span className="dock-divider" aria-hidden="true" />}
               <button
                 className="dock-icon"
                 type="button"
-                aria-label={app.name}
-                title={app.name}
+                aria-label={running ? `${app.name} (running)` : app.name}
                 data-app-id={app.id}
-                disabled={!app.canOpen}
-                aria-expanded={app.id === "notes" ? notesOpen : undefined}
-                onClick={() => {
-                  if (!app.canOpen) return;
-                  if (app.id === "notes") {
-                    setNotesOpen(true);
-                  } else {
-                    onLaunch?.(app.id);
-                  }
+                disabled={disabled}
+                onClick={(event) => {
+                  if (disabled) return;
+                  if (!running && !app.system) bounce(event.currentTarget);
+                  onLaunch(app.id);
                 }}
               >
                 <span className="dock-tooltip" aria-hidden="true">{app.name}</span>
-                <Image src={dockAssetPaths[app.id] ?? `/images/${app.icon}`} alt="" width={64} height={64} draggable={false} />
+                <Image src={app.icon} alt="" width={96} height={96} draggable={false} />
               </button>
+              <span className={`dock-running-dot${running ? " is-visible" : ""}`} aria-hidden="true" />
             </div>
-          ))}
-        </div>
-      </nav>
-    </>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
