@@ -41,10 +41,10 @@ Dev Tools: Git, GitHub, Docker, Vercel`
         type: "file",
         content: `Contact Information:
 
-📧 Email: adwaith@example.com
-🐙 GitHub: github.com/adwaith
-💼 LinkedIn: linkedin.com/in/adwaith
-🐦 Twitter: @adwaith_dev`
+📧 Email: adwaithkalabham@gmail.com
+📱 Phone: 9037426810
+🐙 GitHub: github.com/vyaveta
+💼 LinkedIn: linkedin.com/in/adwaith-kalabham-a601a6244`
       }
     ]
   },

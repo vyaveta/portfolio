@@ -10,6 +10,10 @@ import Notes from "@/components/apps/Notes";
 import Calculator from "@/components/apps/Calculator";
 import Spotify from "@/components/apps/Spotify";
 import Terminal from "@/components/apps/Terminal";
+import SystemSettings from "@/components/apps/SystemSettings";
+import Music from "@/components/apps/Music";
+import Contacts from "@/components/apps/Contacts";
+import Clock from "@/components/apps/Clock";
 
 /** Content component for each app. Apps without one get the placeholder below. */
 export const APP_COMPONENTS: Partial<Record<AppId, ComponentType>> = {
@@ -19,6 +23,9 @@ export const APP_COMPONENTS: Partial<Record<AppId, ComponentType>> = {
   calculator: Calculator,
   spotify: Spotify,
   terminal: Terminal,
+  "system-settings": SystemSettings,
+  music: Music,
+  contact: Contacts, clock: Clock,
 };
 
 export function PlaceholderApp() {

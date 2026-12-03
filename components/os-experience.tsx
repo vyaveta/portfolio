@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useEffect, useState, type TouchEvent } from "react";
+import { createElement, useCallback, useEffect, useState, type TouchEvent } from "react";
 import { BatteryFull, Bluetooth, Volume2, Wifi, X } from "lucide-react";
 import Dock from "@/components/dock";
 import AboutThisMacModal from "@/components/about-this-mac-modal";
@@ -8,6 +8,10 @@ import DesktopIcons from "@/components/desktop-icons";
 import Launchpad from "@/components/launchpad";
 import NotificationCenter, { type DesktopNotification } from "@/components/notification-center";
 import Spotlight from "@/components/spotlight";
+import Siri from "@/components/siri";
+import ClockService from "@/components/clock-service";
+import type { Ringing } from "@/lib/clock";
+import type { SiriAction } from "@/lib/siri";
 import DesktopWidgets from "@/components/widgets/desktop-widgets";
 import BatteryWidget from "@/components/widgets/battery-widget";
 import { useClock } from "@/components/widgets/use-clock";
@@ -16,12 +20,27 @@ import ContextMenu from "@/components/menus/ContextMenu";
 import { WindowManagerProvider, useWindowManager } from "@/components/window-manager/store";
 import WindowLayer, { getAppComponent } from "@/components/window-manager/window-layer";
 import { MobileWindow } from "@/components/window-manager/window";
+import { getSettings, getWallpaper, updateSettings, useIsDark, useSettings } from "@/lib/settings";
 import { DESKTOP_APPS, LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
 type Screen = "boot" | "login" | "desktop";
 type PowerAction = "sleep" | "restart" | "shutdown";
 
 const MOBILE_DOCK: AppId[] = ["finder", "safari", "spotify", "contact"];
+
+/** Notification shown when an app opens. */
+const LAUNCH_MESSAGES: Partial<Record<AppId, string>> = {
+  finder: "Browse my projects, résumé and files.",
+  safari: "Read my latest articles.",
+  photos: "A look at some of my work.",
+  contact: "Say hello, I usually reply within a day.",
+  terminal: "Type `help` to see what I work with.",
+  spotify: "What I listen to while coding.",
+  notes: "Ideas, learning notes and plans.",
+  calculator: "Ready for some quick maths.",
+  clock: "Alarms, timers and a stopwatch. Alarms ring even with Clock closed.",
+  "system-settings": "Change the wallpaper, appearance and Dock.",
+};
 
 function BootScreen({
   busy,
@@ -163,6 +182,22 @@ function MobileHome({ openApp, openControl, openNotifications }: {
   );
 }
 
+/** Applies appearance, accent, wallpaper and Dock size from System Settings to the whole page. */
+function SettingsEffects() {
+  const { accent, wallpaper, dockSize } = useSettings();
+  const dark = useIsDark();
+  useEffect(() => {
+    const root = document.documentElement;
+    const paper = getWallpaper(wallpaper);
+    root.dataset.theme = dark ? "dark" : "light";
+    root.style.colorScheme = dark ? "dark" : "light";
+    root.style.setProperty("--accent", accent);
+    root.style.setProperty("--wallpaper", `url("${dark && paper.dark ? paper.dark : paper.light}")`);
+    root.style.setProperty("--dock-icon-size", `${dockSize}px`);
+  }, [accent, wallpaper, dockSize, dark]);
+  return null;
+}
+
 export default function OsExperience() {
   return (
     <WindowManagerProvider>
@@ -181,19 +216,24 @@ function Os() {
   const [wakeOnly, setWakeOnly] = useState(false);
   const [shutdown, setShutdown] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [brightness, setBrightness] = useState(100);
-  const [volume, setVolume] = useState(70);
   const [spotlight, setSpotlight] = useState(false);
   const [launchpad, setLaunchpad] = useState(false);
+  const [siri, setSiri] = useState(false);
   const [panel, setPanel] = useState<"control" | "notifications" | null>(null);
   const [mobileApp, setMobileApp] = useState<AppDefinition | null>(null);
   const [showAbout, setShowAbout] = useState(false);
-  const [focusMode, setFocusMode] = useState(false);
-  const [wifiEnabled, setWifiEnabled] = useState(true);
-  const [bluetoothEnabled, setBluetoothEnabled] = useState(true);
-  const [airdropEnabled, setAirdropEnabled] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ show: boolean; x: number; y: number }>({ show: false, x: 0, y: 0 });
   const [notifications, setNotifications] = useState<DesktopNotification[]>([]);
+  /** A greeting in Notification Center once per session, added at sign-in (not during the server render). */
+  const greet = () => setNotifications((current) => current.some((item) => item.id === "welcome") ? current : [
+    { id: "welcome", appId: "finder", title: "Welcome", message: "Hi, I'm Adwaith. Open Finder to browse my projects, or Contact to get in touch.", icon: "/img/icons/finder.png", createdAt: Date.now() },
+    ...current,
+  ]);
+  const settings = useSettings();
+  const { brightness, volume, focusMode, nightShift } = settings;
+  const setBrightness = (value: number) => updateSettings({ brightness: value });
+  const setVolume = (value: number) => updateSettings({ volume: value });
+  const toggleFocus = () => updateSettings({ focusMode: !getSettings().focusMode });
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 700px)");
@@ -201,6 +241,13 @@ function Os() {
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
+  }, []);
+
+  // "Skip startup" in System Settings: go straight to the desktop. Saved settings only exist in the browser, so check after mount.
+  useEffect(() => {
+    if (!getSettings().skipStartup) return;
+    const frame = requestAnimationFrame(() => { setHasSession(true); setScreen("desktop"); greet(); });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -228,13 +275,16 @@ function Os() {
   const launch = (appId: AppId) => {
     closeOverlays();
     if (appId === "launchpad") { setLaunchpad(true); return; }
+    if (appId === "siri") { setSiri(true); return; }
     const app = getApp(appId);
     if (!app || app.system) return;
+    // GitHub and LinkedIn are links, not windows.
+    if (app.url) { window.open(app.url, "_blank", "noopener,noreferrer"); return; }
     if (isMobile) { setMobileApp(app); return; }
     const fresh = wm.openApp(appId);
     if (fresh && !focusMode) {
-      const notification = { id: `${Date.now()}-${app.id}`, title: app.name, message: `${app.name} opened`, icon: app.icon, createdAt: Date.now() };
-      setNotifications((current) => [notification, ...current].slice(0, 6));
+      const notification = { id: `${Date.now()}-${app.id}`, appId: app.id, title: app.name, message: LAUNCH_MESSAGES[app.id] ?? `${app.name} is open.`, icon: app.icon, createdAt: Date.now() };
+      setNotifications((current) => [notification, ...current].slice(0, 12));
     }
   };
 
@@ -245,13 +295,14 @@ function Os() {
       if ((event.metaKey || event.ctrlKey) && event.code === "Space") { event.preventDefault(); setSpotlight(true); }
       if (event.key === "Escape") { setSpotlight(false); setLaunchpad(false); setPanel(null); }
       if (event.key === "F4") { event.preventDefault(); setLaunchpad((open) => !open); }
+      if (event.altKey && event.code === "Space") { event.preventDefault(); setSiri((open) => !open); }
       if (event.key === "F11") {
         event.preventDefault();
         if (document.fullscreenElement) void document.exitFullscreen();
         else void document.documentElement.requestFullscreen?.();
       }
-      if (event.key === "F1") setBrightness((value) => Math.max(20, value - 10));
-      if (event.key === "F2") setBrightness((value) => Math.min(100, value + 10));
+      if (event.key === "F1") setBrightness(Math.max(20, getSettings().brightness - 10));
+      if (event.key === "F2") setBrightness(Math.min(100, getSettings().brightness + 10));
       if (event.altKey && !event.metaKey && !event.ctrlKey) {
         const focused = wm.focusedWindow;
         if (event.code === "KeyW" && focused) { event.preventDefault(); wm.closeWindow(focused.id); }
@@ -276,6 +327,7 @@ function Os() {
   };
 
   const power = (action: PowerAction) => {
+    setSiri(false);
     closeOverlays();
     if (action === "sleep") { setShutdown(false); setWakeOnly(true); setBootBusy(false); setScreen("boot"); return; }
     // Shut down and restart end the session: every app quits.
@@ -286,13 +338,33 @@ function Os() {
     else { setShutdown(false); setWakeOnly(false); setScreen("boot"); setBootProgress(0); setBootBusy(true); }
   };
 
-  const login = () => { setHasSession(true); setScreen("desktop"); };
-  const lock = () => { closeOverlays(); setScreen("login"); };
+  const login = () => { setHasSession(true); setScreen("desktop"); greet(); };
+  const lock = () => { closeOverlays(); setSiri(false); setScreen("login"); };
+
+  /** Carries out what Siri was asked to do. */
+  const runSiriAction = (action: SiriAction) => {
+    if (action.type === "open-app") {
+      const url = getApp(action.appId)?.url;
+      if (url) { window.open(url, "_blank", "noopener,noreferrer"); return; }
+      if (isMobile) { const app = getApp(action.appId); if (app) { setSiri(false); setMobileApp(app); } return; }
+      wm.openApp(action.appId);
+    }
+    if (action.type === "settings") updateSettings(action.patch);
+    if (action.type === "open-url") window.open(action.url, "_blank", "noopener");
+    if (action.type === "lock") lock();
+  };
+
+  /** An alarm or timer went off: keep a record in Notification Center. */
+  const onRing = useCallback((ringing: Ringing) => {
+    const notification = { id: `${Date.now()}-clock`, appId: "clock", title: ringing.title, message: ringing.kind === "timer" ? "Your timer has finished." : `Alarm for ${ringing.subtitle}`, icon: "/img/icons/clock.png", createdAt: Date.now() };
+    setNotifications((current) => [notification, ...current].slice(0, 12));
+  }, []);
 
   const focusedApp = wm.focusedWindow ? getApp(wm.focusedWindow.appId) : null;
 
   return (
     <>
+      <SettingsEffects />
       {hasSession && (
         <div
           className="os-desktop-shell"
@@ -304,6 +376,9 @@ function Os() {
           onContextMenu={(event) => { if (isMobile) return; event.preventDefault(); setContextMenu({ show: true, x: event.clientX, y: event.clientY }); }}
         >
           <div className="os-wallpaper" style={{ filter: `brightness(${brightness}%)` }} />
+          {nightShift && <div className="os-night-shift" aria-hidden="true" />}
+          <Siri show={siri} onClose={() => setSiri(false)} onAction={runSiriAction} />
+          <ClockService onRing={onRing} />
           {isMobile ? (
             <>
               {!mobileApp && <MobileHome openApp={(app) => launch(app.id)} openControl={() => setPanel("control")} openNotifications={() => setPanel("notifications")} />}
@@ -313,7 +388,7 @@ function Os() {
                 </MobileWindow>
               )}
               {panel === "control" && <ControlCenter onClose={() => setPanel(null)} brightness={brightness} setBrightness={setBrightness} volume={volume} setVolume={setVolume} />}
-              {panel === "notifications" && <NotificationCenter show notifications={notifications} focusMode={focusMode} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onToggleFocus={() => setFocusMode((value) => !value)} />}
+              {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}
             </>
           ) : (
             <>
@@ -321,20 +396,20 @@ function Os() {
                 title={focusedApp?.name ?? "Finder"}
                 brightness={brightness} setBrightness={setBrightness}
                 volume={volume} setVolume={setVolume}
-                wifiEnabled={wifiEnabled} toggleWifi={() => setWifiEnabled((value) => !value)}
-                bluetoothEnabled={bluetoothEnabled} toggleBluetooth={() => setBluetoothEnabled((value) => !value)}
-                airdropEnabled={airdropEnabled} toggleAirdrop={() => setAirdropEnabled((value) => !value)}
-                focusMode={focusMode} toggleFocus={() => setFocusMode((value) => !value)}
-                onOpenSpotlight={() => setSpotlight(true)} onOpenNotifications={() => setPanel("notifications")}
+                wifiEnabled={settings.wifi} toggleWifi={() => updateSettings({ wifi: !settings.wifi })}
+                bluetoothEnabled={settings.bluetooth} toggleBluetooth={() => updateSettings({ bluetooth: !settings.bluetooth })}
+                airdropEnabled={settings.airdrop} toggleAirdrop={() => updateSettings({ airdrop: !settings.airdrop })}
+                focusMode={focusMode} toggleFocus={toggleFocus}
+                onOpenSpotlight={() => setSpotlight(true)} onOpenSiri={() => setSiri((open) => !open)} onOpenNotifications={() => setPanel("notifications")}
                 onOpenAbout={() => setShowAbout(true)} onOpenApp={(id) => launch(id as AppId)}
                 onPower={power} onLock={lock}
                 onForceQuit={() => { if (wm.focusedWindow) wm.closeWindow(wm.focusedWindow.id); }}
               />
-              <DesktopWidgets />
-              <DesktopIcons apps={DESKTOP_APPS} onOpen={(id) => launch(id as AppId)} />
+              {settings.showWidgets && <DesktopWidgets />}
+              {settings.showDesktopIcons && <DesktopIcons apps={DESKTOP_APPS} onOpen={(id) => launch(id as AppId)} />}
               <WindowLayer />
               <Dock onLaunch={launch} />
-              {panel === "notifications" && <NotificationCenter show notifications={notifications} focusMode={focusMode} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onToggleFocus={() => setFocusMode((value) => !value)} />}
+              {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}
               <AboutThisMacModal show={showAbout} onClose={() => setShowAbout(false)} />
               <Spotlight show={spotlight} apps={LAUNCHABLE_APPS} onClose={() => setSpotlight(false)} onOpen={(app) => launch(app.id)} />
               {launchpad && <Launchpad apps={LAUNCHABLE_APPS} onClose={() => setLaunchpad(false)} onOpen={(app) => launch(app.id)} />}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { DOCK_APPS, type AppId } from "@/constants/apps";
 import { useWindowManager } from "@/components/window-manager/store";
+import { useSettings } from "@/lib/settings";
 
 type DockProps = { onLaunch: (id: AppId) => void };
 
@@ -14,6 +15,10 @@ gsap.registerPlugin(useGSAP);
 export default function Dock({ onLaunch }: DockProps) {
   const dockRef = useRef<HTMLElement>(null);
   const { isRunning } = useWindowManager();
+  const { dockMagnification, dockMagnificationAmount } = useSettings();
+  /** Read inside the pointer handler, so changing it in System Settings needs no re-setup. */
+  const magnifyRef = useRef(0);
+  useEffect(() => { magnifyRef.current = dockMagnification ? dockMagnificationAmount : 0; }, [dockMagnification, dockMagnificationAmount]);
 
   useGSAP(() => {
     const dock = dockRef.current;
@@ -54,8 +59,8 @@ export default function Dock({ onLaunch }: DockProps) {
         const distance = Math.abs(pointerX - (bounds.left + bounds.width / 2));
         const influence = Math.max(0, 1 - distance / 115);
         gsap.to(icon, {
-          scale: 1 + influence * 0.55,
-          y: -influence * 17,
+          scale: 1 + influence * magnifyRef.current,
+          y: -influence * 30 * magnifyRef.current,
           duration: 0.22,
           ease: "power3.out",
           overwrite: "auto",
@@ -109,7 +114,7 @@ export default function Dock({ onLaunch }: DockProps) {
                 }}
               >
                 <span className="dock-tooltip" aria-hidden="true">{app.name}</span>
-                <Image src={app.icon} alt="" width={64} height={64} draggable={false} />
+                <Image src={app.icon} alt="" width={96} height={96} draggable={false} />
               </button>
               <span className={`dock-running-dot${running ? " is-visible" : ""}`} aria-hidden="true" />
             </div>

@@ -1,16 +1,23 @@
 // Single source of truth for every app on the desktop.
 // Dock, desktop icons, Spotlight, Launchpad, mobile home and the window manager all read this list.
 
+import { PROFILE } from "@/constants/profile";
+
 export type AppId =
   | "finder"
   | "launchpad"
   | "safari"
   | "photos"
   | "contact"
+  | "github"
+  | "linkedin"
   | "terminal"
   | "spotify"
+  | "music"
+  | "siri"
   | "notes"
   | "calculator"
+  | "clock"
   | "resume"
   | "system-settings"
   | "app-store"
@@ -30,6 +37,8 @@ export type AppDefinition = {
   system?: boolean;
   defaultSize: { width: number; height: number };
   minSize?: { width: number; height: number };
+  /** A link, not a window: opening the app opens this address in a new tab. */
+  url?: string;
   /** Extra class on the window element, used by the app's own CSS. */
   windowClassName?: string;
 };
@@ -41,13 +50,20 @@ export const APPS: AppDefinition[] = [
   { id: "launchpad", name: "Launchpad", icon: "/img/icons/launchpad.png", dock: 2, system: true, defaultSize: standard },
   { id: "safari", name: "Articles", icon: "/img/icons/safari.png", dock: 3, onDesktop: true, defaultSize: standard, minSize: { width: 520, height: 360 }, windowClassName: "safari-window" },
   { id: "photos", name: "Gallery", icon: "/img/icons/photos.png", dock: 4, onDesktop: true, defaultSize: { width: 720, height: 480 } },
-  { id: "contact", name: "Contact", icon: "/images/contact.png", dock: 5, onDesktop: true, defaultSize: { width: 720, height: 480 } },
+  { id: "contact", name: "Contacts", desktopLabel: "Contact", icon: "/images/contact.png", dock: 5, onDesktop: true, defaultSize: { width: 760, height: 560 }, minSize: { width: 620, height: 460 }, windowClassName: "contacts-window" },
+  // Links to Adwaith's profiles: clicking opens the real site in a new tab.
+  { id: "github", name: "GitHub", icon: "/img/icons/github.png", url: PROFILE.github, dock: 5.2, onDesktop: true, defaultSize: standard },
+  { id: "linkedin", name: "LinkedIn", icon: "/img/icons/linkedin.svg", url: PROFILE.linkedin, dock: 5.4, onDesktop: true, defaultSize: standard },
   { id: "terminal", name: "Skills", icon: "/img/icons/terminal.png", dock: 6, defaultSize: { width: 720, height: 480 }, minSize: { width: 420, height: 260 }, windowClassName: "terminal-window" },
   { id: "spotify", name: "Spotify", icon: "/img/icons/spotify.png", dock: 7, onDesktop: true, defaultSize: standard, minSize: { width: 480, height: 360 }, windowClassName: "spotify-window" },
-  { id: "notes", name: "Notes", icon: "/img/icons/notes.png", dock: 8, onDesktop: true, defaultSize: { width: 850, height: 550 }, minSize: { width: 600, height: 400 }, windowClassName: "notes-window" },
-  { id: "calculator", name: "Calculator", icon: "/img/icons/calculator.png", dock: 9, defaultSize: { width: 380, height: 540 }, minSize: { width: 300, height: 420 }, windowClassName: "calculator-window" },
+  { id: "music", name: "Music", icon: "/img/icons/music.png", dock: 7.5, onDesktop: true, defaultSize: { width: 1000, height: 640 }, minSize: { width: 780, height: 460 }, windowClassName: "music-window" },
+  // Siri is an overlay, not a window: os-experience opens it like Launchpad.
+  { id: "siri", name: "Siri", icon: "/img/icons/siri.png", dock: 7.8, defaultSize: standard },
+  { id: "notes", name: "Notes", icon: "/img/icons/notes.png", dock: 8, onDesktop: true, defaultSize: { width: 940, height: 580 }, minSize: { width: 760, height: 420 }, windowClassName: "notes-window" },
+  { id: "calculator", name: "Calculator", icon: "/img/icons/calculator.png", dock: 9, defaultSize: { width: 260, height: 410 }, minSize: { width: 240, height: 380 }, windowClassName: "calculator-window" },
+  { id: "clock", name: "Clock", icon: "/img/icons/clock.png", dock: 9.5, onDesktop: true, defaultSize: { width: 760, height: 540 }, minSize: { width: 600, height: 440 }, windowClassName: "clock-window" },
   { id: "resume", name: "Resume", icon: "/img/icons/sf-icons/pdf.svg", defaultSize: { width: 720, height: 480 } },
-  { id: "system-settings", name: "System Settings", icon: "/img/icons/settings.png", defaultSize: { width: 720, height: 480 } },
+  { id: "system-settings", name: "System Settings", icon: "/img/icons/settings.png", dock: 10, defaultSize: { width: 800, height: 560 }, minSize: { width: 680, height: 440 }, windowClassName: "settings-window" },
   { id: "app-store", name: "App Store", icon: "/img/icons/app-store.png", defaultSize: { width: 720, height: 480 } },
   { id: "trash", name: "Trash", icon: "/images/trash.png", dock: 100, system: true, defaultSize: standard },
 ];

@@ -21,10 +21,10 @@ Let's build something amazing together! 🌟
 
 Contact me by:
 
-- Email: [adwaith@example.com](mailto:adwaith@example.com)
-- Github: [@adwaith](https://github.com/adwaith)
-- Linkedin: [adwaith](https://www.linkedin.com/in/adwaith)
-- Personal Website: [dev.me](https://adwaith.dev)
+- Email: [adwaithkalabham@gmail.com](mailto:adwaithkalabham@gmail.com)
+- Phone: [9037426810](tel:9037426810)
+- GitHub: [@vyaveta](https://github.com/vyaveta)
+- LinkedIn: [Adwaith Kalabham](https://www.linkedin.com/in/adwaith-kalabham-a601a6244/)
 
 
 ## Resume

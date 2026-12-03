@@ -148,7 +148,7 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
   // Remember each app's last window position and size.
   useEffect(() => {
     for (const item of state.windows) {
-      if (item.maximized) continue;
+      if (item.maximized || window.innerWidth <= 700) continue;
       const { x, y, width, height } = item;
       localStorage.setItem(STORAGE_PREFIX + item.appId, JSON.stringify({ x, y, width, height }));
     }
@@ -162,13 +162,18 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
       return false;
     }
     const app = getApp(appId);
-    if (!app) return false;
+    if (!app || app.url) return false;
     const view = viewport();
     const saved = loadGeometry(appId);
     const offset = (current.windows.length % 6) * CASCADE_STEP;
     const width = Math.min(app.defaultSize.width, view.width - 32);
     const height = Math.min(app.defaultSize.height, view.height - MENU_BAR_HEIGHT - 120);
-    const geometry = saved ?? {
+    // A size saved while the browser was narrow can be smaller than the app allows: grow it back to the minimum.
+    const geometry = saved ? {
+      ...saved,
+      width: Math.max(saved.width, app.minSize?.width ?? 0),
+      height: Math.max(saved.height, app.minSize?.height ?? 0),
+    } : {
       width,
       height,
       x: Math.round((view.width - width) / 2) + offset,
@@ -176,7 +181,11 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
     };
     const openedAt = Date.now();
     const id = `${appId}-${openedAt.toString(36)}`;
-    dispatch({ type: "open", window: { id, appId, openedAt, minimized: false, maximized: false, ...clampGeometry(geometry, view) } });
+    const placed = clampGeometry(geometry, view);
+    // A freshly opened window starts fully on screen, even if its saved spot came from a bigger browser window.
+    placed.x = Math.max(8, Math.min(placed.x, view.width - placed.width - 8));
+    placed.y = Math.max(MENU_BAR_HEIGHT, Math.min(placed.y, view.height - placed.height - 8));
+    dispatch({ type: "open", window: { id, appId, openedAt, minimized: false, maximized: false, ...placed } });
     return true;
   }, []);
 

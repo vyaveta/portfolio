@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { WindowTitlebar } from "@/components/window-manager/window";
+import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -192,6 +192,8 @@ const FileIcon = ({ item, size = 56 }: { item: FileItem; size?: number }) => {
 
 // ─── Finder Content Component ─────────────────────────────────────────────────
 function FinderContent() {
+  // Phones get a simpler Finder: no sidebar (the home folder lists every location) and a trimmed toolbar.
+  const { mobile } = useWindow();
   const [location, setLocation] = useState<string>("home");
   const [pathStack, setPathStack] = useState<string[]>(["home"]);
   const [viewMode, setViewMode] = useState<ViewMode>("icons");
@@ -593,11 +595,13 @@ function FinderContent() {
         >
           ‹
         </button>
-        <button
-          style={{ background: "none", border: "none", fontSize: "16px", opacity: 0.3, padding: "2px 6px" }}
-        >
-          ›
-        </button>
+        {!mobile && (
+          <button
+            style={{ background: "none", border: "none", fontSize: "16px", opacity: 0.3, padding: "2px 6px" }}
+          >
+            ›
+          </button>
+        )}
 
         {/* Location label */}
         <span
@@ -616,11 +620,11 @@ function FinderContent() {
         <div style={{ display: "flex", gap: "2px" }}>
           {toolbarBtn("Icons", "⊞", viewMode === "icons", () => setViewMode("icons"))}
           {toolbarBtn("List", "≡", viewMode === "list", () => setViewMode("list"))}
-          {toolbarBtn("Columns", "⊟", viewMode === "columns", () => setViewMode("columns"))}
+          {!mobile && toolbarBtn("Columns", "⊟", viewMode === "columns", () => setViewMode("columns"))}
         </div>
 
         {/* Sort */}
-        <select
+        {!mobile && <select
           value={sortKey}
           onChange={(e) => setSortKey(e.target.value as SortKey)}
           style={{
@@ -638,7 +642,7 @@ function FinderContent() {
           <option value="date">Date</option>
           <option value="size">Size</option>
           <option value="kind">Kind</option>
-        </select>
+        </select>}
 
         {/* Search */}
         <div
@@ -660,8 +664,8 @@ function FinderContent() {
               background: "none",
               border: "none",
               outline: "none",
-              fontSize: "12px",
-              width: "100px",
+              fontSize: mobile ? "16px" : "12px",
+              width: mobile ? "72px" : "100px",
               color: "#1c1c1e",
             }}
           />
@@ -715,7 +719,7 @@ function FinderContent() {
       {/* ── Body ── */}
       <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
         {/* Sidebar */}
-        <div
+        {!mobile && <div
           style={{
             width: "160px",
             flexShrink: 0,
@@ -809,7 +813,7 @@ function FinderContent() {
               })}
             </div>
           ))}
-        </div>
+        </div>}
 
         {/* Content */}
         <div style={{ flex: 1, overflowY: "auto", overflowX: viewMode === "columns" && !search.trim() ? "auto" : "hidden" }}>

@@ -155,10 +155,10 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
       const offset = dockIconOffset();
       if (offset && !reducedMotion()) {
         gsap.fromTo(element,
-          { x: offset.x, y: offset.y, scaleX: 0.08, scaleY: 0.05, opacity: 0, visibility: "visible", clipPath: "none" },
-          { x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, duration: 0.36, ease: "power3.out", clearProps: "transform,opacity,visibility,clipPath" });
+          { x: offset.x, y: offset.y, scale: 0.06, opacity: 0, visibility: "visible" },
+          { x: 0, y: 0, scale: 1, opacity: 1, duration: 0.34, ease: "power2.out", clearProps: "transform,opacity,visibility" });
       } else {
-        gsap.set(element, { clearProps: "transform,opacity,visibility,clipPath" });
+        gsap.set(element, { clearProps: "transform,opacity,visibility" });
       }
       busyRef.current = false;
     }
@@ -172,18 +172,30 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
       const element = ref.current;
       if (busyRef.current) return;
       busyRef.current = true;
-      if (!element || reducedMotion()) { wmRef.current.commitClose(win.id); return; }
-      gsap.to(element, { autoAlpha: 0, scale: 0.96, duration: 0.16, ease: "power2.in", onComplete: () => wmRef.current.commitClose(win.id) });
+      // Hidden tabs pause animation frames, so skip the animation there or the window would never close.
+      if (!element || reducedMotion() || document.hidden) { wmRef.current.commitClose(win.id); return; }
+      // macOS close: a short fade with a slight shrink, no movement.
+      gsap.to(element, { opacity: 0, scale: 0.95, duration: 0.18, ease: "power1.out", onComplete: () => wmRef.current.commitClose(win.id) });
     };
     const minimize = () => {
       const element = ref.current;
       if (busyRef.current) return;
       busyRef.current = true;
       const offset = dockIconOffset();
-      if (!element || !offset || reducedMotion()) { wmRef.current.commitMinimize(win.id); return; }
-      gsap.timeline({ onComplete: () => wmRef.current.commitMinimize(win.id) })
-        .to(element, { clipPath: "polygon(0 0,100% 0,100% 70%,56% 70%,50% 100%,44% 70%,0 70%)", duration: 0.16, ease: "power2.in" })
-        .to(element, { x: offset.x, y: offset.y, scaleX: 0.08, scaleY: 0.05, autoAlpha: 0, duration: 0.34, ease: "power3.in" });
+      if (!element || !offset || reducedMotion() || document.hidden) { wmRef.current.commitMinimize(win.id); return; }
+      // macOS "Scale effect": the whole window shrinks smoothly into its Dock icon.
+      gsap.to(element, {
+        x: offset.x,
+        y: offset.y,
+        scale: 0.06,
+        opacity: 0,
+        duration: 0.34,
+        ease: "power2.in",
+        onComplete: () => {
+          gsap.set(element, { visibility: "hidden" });
+          wmRef.current.commitMinimize(win.id);
+        },
+      });
     };
     return wmRef.current.registerControls(win.id, { close, minimize });
     // eslint-disable-next-line react-hooks/exhaustive-deps

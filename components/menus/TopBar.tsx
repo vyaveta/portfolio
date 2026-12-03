@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Search, SlidersHorizontal, Wifi } from "lucide-react";
 import AppleMenu from "@/components/menus/AppleMenu";
@@ -18,6 +19,7 @@ type TopBarProps = {
   airdropEnabled: boolean; toggleAirdrop: () => void;
   focusMode: boolean; toggleFocus: () => void;
   onOpenSpotlight: () => void;
+  onOpenSiri: () => void;
   onOpenNotifications: () => void;
   onOpenAbout: () => void;
   onOpenApp: (id: string) => void;
@@ -62,6 +64,7 @@ export default function TopBar(props: TopBarProps) {
           <Battery />
           <button className={`macos-menu-button icon-only${menu === "wifi" ? " active" : ""}`} onClick={() => toggleMenu("wifi")} aria-label="Wi-Fi" aria-expanded={menu === "wifi"}><Wifi size={16} className={props.wifiEnabled ? "" : "opacity-40"} /></button>
           <button className="macos-menu-button icon-only" onClick={props.onOpenSpotlight} aria-label="Spotlight"><Search size={15} /></button>
+          <button className="macos-menu-button icon-only" onClick={props.onOpenSiri} aria-label="Siri" title="Siri (⌥Space)"><Image src="/img/icons/siri.png" alt="" width={16} height={16} className="menubar-siri" /></button>
           <button className={`macos-menu-button icon-only${menu === "control" ? " active" : ""}`} onClick={() => toggleMenu("control")} aria-label="Control Center" aria-expanded={menu === "control"}><SlidersHorizontal size={16} /></button>
           <button className="macos-menu-button date-button" onClick={props.onOpenNotifications} aria-label="Open Notification Center"><Bell size={13} /><span>{now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span><span>{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></button>
         </div>

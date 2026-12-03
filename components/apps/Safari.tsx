@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { WindowTitlebar } from "@/components/window-manager/window";
+import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 
 
 
@@ -11,11 +11,11 @@ interface SafariState {
 }
 
 const FAVORITES = [
-  { id: "my-github", title: "GitHub", icon: "🐙", link: "https://github.com" },
-  { id: "my-linkedin", title: "LinkedIn", icon: "💼", link: "https://linkedin.com" },
+  { id: "my-github", title: "GitHub", icon: "🐙", link: "https://github.com/vyaveta" },
+  { id: "my-linkedin", title: "LinkedIn", icon: "💼", link: "https://www.linkedin.com/in/adwaith-kalabham-a601a6244/" },
   { id: "my-twitter", title: "Twitter/X", icon: "🐦", link: "https://x.com" },
   { id: "leetcode", title: "LeetCode", icon: "💻", link: "https://leetcode.com" },
-  { id: "email", title: "Email", icon: "📧", link: "mailto:contact@example.com" },
+  { id: "email", title: "Email", icon: "📧", link: "mailto:adwaithkalabham@gmail.com" },
 ];
 
 const FREQUENT = [
@@ -127,6 +127,7 @@ function NoInternetPage() {
 }
 
 export default function SafariWindow() {
+  const { mobile } = useWindow();
   const [state, setState] = useState<SafariState>({ goURL: "", currentURL: "" });
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeError, setIframeError] = useState(false);
@@ -177,7 +178,7 @@ export default function SafariWindow() {
   return (
     <>
       <WindowTitlebar className="safari-titlebar">
-        <div style={{ flex: 1, display: "flex", justifyContent: "center", marginLeft: "-40px" }}>
+        <div style={{ flex: 1, display: "flex", justifyContent: "center", marginLeft: mobile ? 0 : "-40px" }}>
           <div style={{ display: "flex", alignItems: "center", width: "100%", maxWidth: "500px", gap: "8px" }}>
             <div style={{ display: "flex", gap: "4px" }}>
               <button
@@ -199,6 +200,7 @@ export default function SafariWindow() {
                 ◀
               </button>
               <button
+                className="safari-extra"
                 style={{
                   background: "transparent",
                   border: "none",
@@ -249,7 +251,7 @@ export default function SafariWindow() {
                 <span style={{ color: "rgba(0,0,0,0.4)" }}>⟳</span>
               </div>
             </div>
-            <div style={{ display: "flex", gap: "4px" }}>
+            <div className="safari-extra" style={{ display: "flex", gap: "4px" }}>
               <button
                 style={{
                   background: "transparent",
@@ -324,7 +326,7 @@ export default function SafariWindow() {
         )}
         {wifi ? (
           state.goURL === "" ? (
-            <NavPage width={900} setGoURL={setGoURL} />
+            <NavPage width={mobile ? 375 : 900} setGoURL={setGoURL} />
           ) : (
             <iframe
               title={`Safari - ${tabTitle}`}
