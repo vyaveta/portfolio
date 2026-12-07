@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useCallback, useEffect, useState, type TouchEvent } from "react";
-import { BatteryFull, Bluetooth, Volume2, Wifi, X } from "lucide-react";
+import { BatteryFull, Wifi } from "lucide-react";
 import Dock from "@/components/dock";
 import AboutThisMacModal from "@/components/about-this-mac-modal";
 import DesktopIcons from "@/components/desktop-icons";
@@ -15,10 +15,11 @@ import {
   toggleAlarm, type Ringing,
 } from "@/lib/clock";
 import type { SiriAction } from "@/lib/siri";
+import DesktopWelcome from "@/components/desktop-welcome";
 import DesktopWidgets from "@/components/widgets/desktop-widgets";
-import BatteryWidget from "@/components/widgets/battery-widget";
 import { useClock } from "@/components/widgets/use-clock";
 import TopBar from "@/components/menus/TopBar";
+import ControlCenterMenu from "@/components/menus/ControlCenterMenu";
 import ContextMenu from "@/components/menus/ContextMenu";
 import { WindowManagerProvider, useWindowManager } from "@/components/window-manager/store";
 import WindowLayer, { getAppComponent } from "@/components/window-manager/window-layer";
@@ -110,33 +111,14 @@ function LoginScreen({ onLogin, onPower }: { onLogin: () => void; onPower: (acti
   );
 }
 
-function ControlCenter({
-  onClose,
-  brightness,
-  setBrightness,
-  volume,
-  setVolume,
-}: {
-  onClose: () => void;
-  brightness: number;
-  setBrightness: (value: number) => void;
-  volume: number;
-  setVolume: (value: number) => void;
-}) {
+/** Phone Control Center: the same modules as the menu bar's, as a sheet. Tap outside to close. */
+function ControlCenterSheet({ onClose }: { onClose: () => void }) {
   return (
-    <aside className="os-utility-panel control" aria-label="Control Center">
-      <header>
-        <strong>Control Center</strong>
-        <button onClick={onClose} aria-label="Close panel"><X size={16} /></button>
-      </header>
-      <div className="os-toggle-grid">
-        <div><Wifi /><span>Wi-Fi</span><small>Connected</small></div>
-        <div><Bluetooth /><span>Bluetooth</span><small>On</small></div>
+    <div className="cc-sheet-backdrop" onClick={onClose}>
+      <div onClick={(event) => event.stopPropagation()}>
+        <ControlCenterMenu className="is-sheet" />
       </div>
-      <label className="os-slider"><span>Display</span><input type="range" min="20" max="100" value={brightness} onChange={(event) => setBrightness(Number(event.target.value))} /></label>
-      <label className="os-slider"><span><Volume2 size={16} /> Sound</span><input type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))} /></label>
-      <BatteryWidget compact />
-    </aside>
+    </div>
   );
 }
 
@@ -233,10 +215,8 @@ function Os() {
     ...current,
   ]);
   const settings = useSettings();
-  const { brightness, volume, focusMode, nightShift } = settings;
+  const { brightness, focusMode, nightShift } = settings;
   const setBrightness = (value: number) => updateSettings({ brightness: value });
-  const setVolume = (value: number) => updateSettings({ volume: value });
-  const toggleFocus = () => updateSettings({ focusMode: !getSettings().focusMode });
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 700px)");
@@ -393,9 +373,9 @@ function Os() {
         <div
           className="os-desktop-shell"
           onPointerDown={(event) => {
-            // Clicking empty wallpaper unfocuses every window, like clicking the macOS desktop.
+            // Clicking empty wallpaper (or the welcome text on it) unfocuses every window, like clicking the macOS desktop.
             const target = event.target as HTMLElement;
-            if (target === event.currentTarget || target.classList.contains("os-wallpaper")) wm.blur();
+            if (target === event.currentTarget || target.classList.contains("os-wallpaper") || target.closest(".desktop-welcome")) wm.blur();
           }}
           onContextMenu={(event) => { if (isMobile) return; event.preventDefault(); setContextMenu({ show: true, x: event.clientX, y: event.clientY }); }}
         >
@@ -411,24 +391,20 @@ function Os() {
                   {createElement(getAppComponent(mobileApp.id))}
                 </MobileWindow>
               )}
-              {panel === "control" && <ControlCenter onClose={() => setPanel(null)} brightness={brightness} setBrightness={setBrightness} volume={volume} setVolume={setVolume} />}
+              {panel === "control" && <ControlCenterSheet onClose={() => setPanel(null)} />}
               {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}
             </>
           ) : (
             <>
               <TopBar
                 title={focusedApp?.name ?? "Finder"}
-                brightness={brightness} setBrightness={setBrightness}
-                volume={volume} setVolume={setVolume}
                 wifiEnabled={settings.wifi} toggleWifi={() => updateSettings({ wifi: !settings.wifi })}
-                bluetoothEnabled={settings.bluetooth} toggleBluetooth={() => updateSettings({ bluetooth: !settings.bluetooth })}
-                airdropEnabled={settings.airdrop} toggleAirdrop={() => updateSettings({ airdrop: !settings.airdrop })}
-                focusMode={focusMode} toggleFocus={toggleFocus}
                 onOpenSpotlight={() => setSpotlight(true)} onOpenSiri={() => setSiri((open) => !open)} onOpenNotifications={() => setPanel("notifications")}
                 onOpenAbout={() => setShowAbout(true)} onOpenApp={(id) => launch(id as AppId)}
                 onPower={power} onLock={lock}
                 onForceQuit={() => { if (wm.focusedWindow) wm.closeWindow(wm.focusedWindow.id); }}
               />
+              <DesktopWelcome />
               {settings.showWidgets && <DesktopWidgets />}
               {settings.showDesktopIcons && <DesktopIcons apps={DESKTOP_APPS} onOpen={(id) => launch(id as AppId)} />}
               <WindowLayer />

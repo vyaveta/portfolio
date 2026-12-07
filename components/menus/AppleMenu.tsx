@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Power, RotateCw, Settings, Moon, LockKeyhole, LogOut } from "lucide-react";
+import { Clock, Info, LockKeyhole, LogOut, Moon, Power, RotateCw, Settings } from "lucide-react";
 import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover } from "@/components/menus/base";
 
 type AppleMenuProps = {
@@ -12,26 +12,20 @@ type AppleMenuProps = {
   onForceQuit: () => void;
 };
 
+const ICON = { size: 15, strokeWidth: 1.9 };
+
 export default function AppleMenu({ onClose, onAbout, onOpenApp, onPower, onLock, onForceQuit }: AppleMenuProps) {
   const run = (action: () => void) => { onClose(); action(); };
   return (
     <MenuPopover className="apple-menu">
       <MenuItemGroup>
-        <MenuItem onClick={() => run(onAbout)}>
-          <div className="flex items-center gap-2">
-            <Info size={14} />About This Mac
-          </div>
-        </MenuItem>
+        <MenuItem icon={<Info {...ICON} />} onClick={() => run(onAbout)}>About This Mac</MenuItem>
       </MenuItemGroup>
       <MenuDivider />
       <MenuItemGroup>
-        <MenuItem onClick={() => run(() => onOpenApp("system-settings"))}>
-          <div className="flex items-center gap-2">
-            <Settings size={14} />System Settings
-          </div>
-        </MenuItem>
+        <MenuItem icon={<Settings {...ICON} />} onClick={() => run(() => onOpenApp("system-settings"))}>System Settings…</MenuItem>
         <MenuItem onClick={() => run(() => onOpenApp("app-store"))}>App Store…</MenuItem>
-        <MenuItem disabled>Recent Items <span aria-hidden="true">›</span></MenuItem>
+        <MenuItem icon={<Clock {...ICON} />} disabled submenu>Recent Items</MenuItem>
       </MenuItemGroup>
       <MenuDivider />
       <MenuItemGroup>
@@ -39,34 +33,14 @@ export default function AppleMenu({ onClose, onAbout, onOpenApp, onPower, onLock
       </MenuItemGroup>
       <MenuDivider />
       <MenuItemGroup>
-        <MenuItem onClick={() => run(() => onPower("sleep"))}>
-          <div className="flex items-center gap-2">
-            <Moon size={14} />Sleep
-          </div>
-        </MenuItem>
-        <MenuItem onClick={() => run(() => onPower("restart"))}>
-          <div className="flex items-center gap-2">
-            <RotateCw size={14} />Restart
-          </div>
-        </MenuItem>
-        <MenuItem onClick={() => run(() => onPower("shutdown"))}>
-          <div className="flex items-center gap-2">
-            <Power size={14} />Shut Down
-          </div>
-        </MenuItem>
+        <MenuItem icon={<Moon {...ICON} />} onClick={() => run(() => onPower("sleep"))}>Sleep</MenuItem>
+        <MenuItem icon={<RotateCw {...ICON} />} onClick={() => run(() => onPower("restart"))}>Restart</MenuItem>
+        <MenuItem icon={<Power {...ICON} />} onClick={() => run(() => onPower("shutdown"))}>Shut Down</MenuItem>
       </MenuItemGroup>
       <MenuDivider />
       <MenuItemGroup>
-        <MenuItem onClick={() => run(onLock)} shortcut="⌃⌘Q">
-          <div className="flex items-center gap-2">
-            <LockKeyhole size={14} />Lock Screen
-          </div>
-        </MenuItem>
-        <MenuItem onClick={() => run(onLock)} shortcut="⇧⌘Q">
-          <div className="flex items-center gap-2">
-            <LogOut size={14} />Log Out Adwaith
-          </div>
-        </MenuItem>
+        <MenuItem icon={<LockKeyhole {...ICON} />} onClick={() => run(onLock)} shortcut="⌃⌘Q">Lock Screen</MenuItem>
+        <MenuItem icon={<LogOut {...ICON} />} onClick={() => run(onLock)} shortcut="⇧⌘Q">Log Out Adwaith</MenuItem>
       </MenuItemGroup>
     </MenuPopover>
   );

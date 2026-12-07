@@ -1,20 +1,34 @@
 "use client";
 
-import { Wifi, WifiOff, X } from "lucide-react";
-import { MenuPopover } from "@/components/menus/base";
+import { Lock, Wifi } from "lucide-react";
+import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover } from "@/components/menus/base";
+import { updateSettings } from "@/lib/settings";
 
-type WifiMenuProps = { enabled: boolean; onToggle: () => void; onClose: () => void };
+type WifiMenuProps = { enabled: boolean; onToggle: () => void; onOpenSettings: () => void };
 
-export default function WifiMenu({ enabled, onToggle, onClose }: WifiMenuProps) {
+/** The Wi-Fi menu from the menu bar, laid out like macOS: a switch, the known network, then Settings. */
+export default function WifiMenu({ enabled, onToggle, onOpenSettings }: WifiMenuProps) {
   return (
     <MenuPopover className="wifi-menu">
-      <header><div className="menu-icon-tile"><Wifi size={17} /></div><div><strong>Wi-Fi</strong><small>{enabled ? "Connected" : "Off"}</small></div><button onClick={onClose} aria-label="Close Wi-Fi menu"><X size={14} /></button></header>
-      <button className={`wifi-toggle-row${enabled ? " enabled" : ""}`} onClick={onToggle}>
-        {enabled ? <Wifi size={16} /> : <WifiOff size={16} />}
-        <span>{enabled ? "Wi-Fi On" : "Wi-Fi Off"}</span>
-        <i aria-hidden="true" />
-      </button>
-      <p>{enabled ? "Connected to your local network" : "Turn on Wi-Fi to connect to a network"}</p>
+      <div className="wifi-menu-header">
+        <strong>Wi-Fi</strong>
+        <button type="button" role="switch" aria-checked={enabled} aria-label="Wi-Fi" className="mac-switch" onClick={onToggle}><span /></button>
+      </div>
+      {enabled && (
+        <>
+          <MenuDivider />
+          <p className="mac-menu-heading">Known Network</p>
+          <div className="wifi-network">
+            <span className="wifi-network-icon"><Wifi size={13} strokeWidth={2.6} /></span>
+            <span>Home Network</span>
+            <Lock size={11} strokeWidth={2.4} className="wifi-network-lock" />
+          </div>
+        </>
+      )}
+      <MenuDivider />
+      <MenuItemGroup>
+        <MenuItem onClick={() => { updateSettings({ settingsPanel: "wifi" }); onOpenSettings(); }}>Wi-Fi Settings…</MenuItem>
+      </MenuItemGroup>
     </MenuPopover>
   );
 }

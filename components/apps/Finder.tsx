@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
+import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, LayoutGrid, List, Search } from "lucide-react";
+import { PullDownButton, type PopUpItem } from "@/components/popup-button";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 
 
@@ -101,7 +102,9 @@ const FILESYSTEM: Record<string, FileItem[]> = {
   ],
 };
 
-const SIDEBAR_SECTIONS = [
+type SidebarItem = { id: string; label: string; icon?: string; parent?: string; tagColor?: string };
+
+const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
   {
     title: "",
     items: [
@@ -190,708 +193,276 @@ const FileIcon = ({ item, size = 56 }: { item: FileItem; size?: number }) => {
   );
 };
 
-// ─── Finder Content Component ─────────────────────────────────────────────────
-function FinderContent() {
+// ─── Sorting ─────────────────────────────────────────────────────────────────
+const SORT_ITEMS: PopUpItem[] = [
+  { value: "name", label: "Name" },
+  { value: "kind", label: "Kind" },
+  { value: "date", label: "Date Modified" },
+  { value: "size", label: "Size" },
+];
+
+const KINDS: Record<string, string> = {
+  pdf: "PDF Document", md: "Markdown Document", txt: "Plain Text", docx: "Word Document", zip: "ZIP Archive",
+  jpg: "JPEG Image", jpeg: "JPEG Image", png: "PNG Image", mp3: "MP3 Audio", wav: "WAV Audio",
+};
+
+const kindLabel = (item: FileItem) => item.kind === "folder" ? "Folder" : KINDS[item.ext ?? ""] ?? "Document";
+
+/** "2.1 MB" → bytes. Folders have no size and sort last. */
+function bytes(size?: string): number {
+  const match = size?.match(/([\d.]+)\s*(KB|MB|GB|B)\b/i);
+  if (!match) return -1;
+  const unit = { B: 1, KB: 1e3, MB: 1e6, GB: 1e9 }[match[2].toUpperCase() as "B" | "KB" | "MB" | "GB"];
+  return Number(match[1]) * unit;
+}
+
+/** "Today", "Yesterday" or "Jun 1" → a time, so newer files sort first. */
+function dateValue(date: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (date === "Today") return today.getTime();
+  if (date === "Yesterday") return today.getTime() - 86_400_000;
+  const parsed = Date.parse(`${date} ${today.getFullYear()}`);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/** Folders first (Finder's "Keep folders on top"), then by the chosen key, then by name. */
+function sortBy(items: FileItem[], key: SortKey): FileItem[] {
+  const byName = (a: FileItem, b: FileItem) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  return [...items].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
+    if (key === "kind") return kindLabel(a).localeCompare(kindLabel(b)) || byName(a, b);
+    if (key === "date") return dateValue(b.date) - dateValue(a.date) || byName(a, b);
+    if (key === "size") return bytes(b.size) - bytes(a.size) || byName(a, b);
+    return byName(a, b);
+  });
+}
+
+// ─── Lookups ─────────────────────────────────────────────────────────────────
+function findItem(id: string): FileItem | undefined {
+  for (const root of FILESYSTEM.home) {
+    if (root.id === id) return root;
+    const nested = root.children?.find((child) => child.id === id);
+    if (nested) return nested;
+  }
+}
+
+const labelFor = (id: string) => (id === "home" ? "Adwaith" : findItem(id)?.name ?? id);
+const childrenOf = (id: string): FileItem[] => (id === "home" ? FILESYSTEM.home : findItem(id)?.children ?? []);
+
+const VIEWS: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
+  { id: "icons", label: "Icons", icon: <LayoutGrid size={15} strokeWidth={2} /> },
+  { id: "list", label: "List", icon: <List size={17} strokeWidth={2} /> },
+  { id: "columns", label: "Columns", icon: <Columns3 size={15} strokeWidth={2} /> },
+];
+
+const LIST_COLUMNS: { key: SortKey; label: string }[] = [
+  { key: "name", label: "Name" },
+  { key: "date", label: "Date Modified" },
+  { key: "size", label: "Size" },
+  { key: "kind", label: "Kind" },
+];
+
+// ─── Finder ──────────────────────────────────────────────────────────────────
+// Laid out like macOS Tahoe: one toolbar shared with the title bar, a sidebar that floats as an inset
+// glass panel with the traffic lights inside it, and a path bar along the bottom.
+export default function FinderWindow() {
   // Phones get a simpler Finder: no sidebar (the home folder lists every location) and a trimmed toolbar.
   const { mobile } = useWindow();
-  const [location, setLocation] = useState<string>("home");
   const [pathStack, setPathStack] = useState<string[]>(["home"]);
+  const [history, setHistory] = useState<{ back: string[][]; forward: string[][] }>({ back: [], forward: [] });
   const [viewMode, setViewMode] = useState<ViewMode>("icons");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const location = pathStack[pathStack.length - 1];
+  const searching = search.trim().length > 0;
 
-  // Get current items
-  const currentItems = (): FileItem[] => {
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return Object.values(FILESYSTEM)
-        .flat()
-        .flatMap((f) => [f, ...(f.children ?? [])])
-        .filter((f) => f.name.toLowerCase().includes(q));
-    }
-
-    const rootItem = FILESYSTEM.home.find((f) => f.id === location);
-    if (location === "home") return FILESYSTEM.home;
-    if (rootItem?.children) return rootItem.children;
-    // nested
-    for (const root of FILESYSTEM.home) {
-      const nested = root.children?.find((c) => c.id === location);
-      if (nested?.children) return nested.children;
-    }
-    return [];
+  const goTo = (stack: string[]) => { setPathStack(stack); setSelected(null); };
+  /** Opening a folder starts a new branch of history, so Forward is cleared. */
+  const visit = (stack: string[]) => {
+    if (stack.join("/") === pathStack.join("/")) return;
+    setHistory((current) => ({ back: [...current.back, pathStack], forward: [] }));
+    goTo(stack);
   };
-
-  const sorted = [...currentItems()].sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
-    if (sortKey === "name") return a.name.localeCompare(b.name);
-    if (sortKey === "date") return a.date.localeCompare(b.date);
-    if (sortKey === "kind") return (a.ext ?? "folder").localeCompare(b.ext ?? "folder");
-    return 0;
-  });
-
-  const navigate = (item: FileItem) => {
-    if (item.kind === "folder") {
-      setPathStack((p) => [...p, item.id]);
-      setLocation(item.id);
-      setSelected(null);
-    }
-  };
-
   const goBack = () => {
-    if (pathStack.length <= 1) return;
-    const newStack = pathStack.slice(0, -1);
-    setPathStack(newStack);
-    setLocation(newStack[newStack.length - 1]);
-    setSelected(null);
+    const previous = history.back.at(-1);
+    if (!previous) return;
+    setHistory((current) => ({ back: current.back.slice(0, -1), forward: [pathStack, ...current.forward] }));
+    goTo(previous);
+  };
+  const goForward = () => {
+    const next = history.forward[0];
+    if (!next) return;
+    setHistory((current) => ({ back: [...current.back, pathStack], forward: current.forward.slice(1) }));
+    goTo(next);
   };
 
-  const locationLabel = () => {
-    if (location === "home") return "Adwaith";
-    const item = FILESYSTEM.home.find((f) => f.id === location);
-    if (item) return item.name;
-    for (const root of FILESYSTEM.home) {
-      const nested = root.children?.find((c) => c.id === location);
-      if (nested) return nested.name;
-    }
-    return location;
-  };
+  const openItem = (item: FileItem) => { if (item.kind === "folder") visit([...pathStack, item.id]); };
+  const sidebarClick = (item: SidebarItem) => visit(item.parent === "home" ? ["home", item.id] : ["home"]);
 
-  // ── Sidebar click handler ─────────────────────────────────────────────────
-  const sidebarClick = (id: string, parent?: string) => {
-    if (id === "icloud-drive" || id === "macintosh-hd") {
-      setLocation("home");
-      setPathStack(["home"]);
-      return;
-    }
-    if (parent === "home") {
-      setPathStack(["home", id]);
-      setLocation(id);
-    } else {
-      setPathStack(["home"]);
-      setLocation("home");
-    }
-    setSelected(null);
-  };
+  const items = sortBy(
+    searching
+      ? FILESYSTEM.home.flatMap((item) => [item, ...(item.children ?? [])]).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+      : childrenOf(location),
+    sortKey,
+  );
 
-  // ── Render items ──────────────────────────────────────────────────────────
+  // ── Toolbar ───────────────────────────────────────────────────────────────
+  const toolbar = (
+    <div className="finder-toolbar">
+      <div className="finder-capsule finder-nav">
+        <button type="button" onClick={goBack} disabled={!history.back.length} aria-label="Back" title="Back"><ChevronLeft size={18} strokeWidth={2.2} /></button>
+        <button type="button" onClick={goForward} disabled={!history.forward.length} aria-label="Forward" title="Forward"><ChevronRight size={18} strokeWidth={2.2} /></button>
+      </div>
+      <strong className="finder-title">{searching ? "Searching “This Mac”" : labelFor(location)}</strong>
+      <div className="finder-capsule finder-views" role="radiogroup" aria-label="View">
+        {VIEWS.filter((view) => !mobile || view.id !== "columns").map((view) => (
+          <button key={view.id} type="button" role="radio" aria-checked={viewMode === view.id} aria-label={`as ${view.label}`} title={`as ${view.label}`} onClick={() => setViewMode(view.id)}>
+            {view.icon}
+          </button>
+        ))}
+      </div>
+      {!mobile && (
+        <PullDownButton className="finder-capsule finder-sort" value={sortKey} items={SORT_ITEMS} onChange={(value) => setSortKey(value as SortKey)} ariaLabel="Sort By" heading="Sort By">
+          <ArrowDownWideNarrow size={16} strokeWidth={2} />
+          <ChevronDown size={11} strokeWidth={2.6} />
+        </PullDownButton>
+      )}
+      <label className="finder-capsule finder-search" data-no-drag>
+        <Search size={14} strokeWidth={2.2} aria-hidden="true" />
+        <input type="search" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search" />
+      </label>
+    </div>
+  );
 
-  // Helpers shared by Columns (miller) view
-  const getChildrenOf = (id: string): FileItem[] => {
-    if (id === "home") return FILESYSTEM.home;
-    const root = FILESYSTEM.home.find((f) => f.id === id);
-    if (root?.children) return root.children;
-    for (const r of FILESYSTEM.home) {
-      const nested = r.children?.find((c) => c.id === id);
-      if (nested?.children) return nested.children;
-    }
-    return [];
-  };
+  // ── Sidebar ───────────────────────────────────────────────────────────────
+  const sidebar = (
+    <nav className="finder-sidebar" aria-label="Sidebar">
+      {SIDEBAR_SECTIONS.map((section) => (
+        <div key={section.title || "top"} className="finder-sidebar-section">
+          {section.title && <h3>{section.title}</h3>}
+          {section.items.map((item) => (
+            <button key={item.id} type="button" className={`finder-sidebar-item${!searching && location === item.id ? " is-selected" : ""}`} onClick={() => sidebarClick(item)}>
+              {item.tagColor
+                ? <span className="finder-tag" style={{ background: item.tagColor }} />
+                : <span className="finder-sidebar-icon" style={{ "--icon": `url(${item.icon})` } as React.CSSProperties} />}
+              <span className="finder-sidebar-label">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
 
-  const sortItems = (items: FileItem[]) =>
-    [...items].sort((a, b) => {
-      if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
+  // ── Views ─────────────────────────────────────────────────────────────────
+  const renderIcons = () => (
+    <div className="finder-grid">
+      {items.map((item) => (
+        <button key={item.id} type="button" className={`finder-icon${selected === item.id ? " is-selected" : ""}`}
+          onClick={() => setSelected(item.id)} onDoubleClick={() => openItem(item)}>
+          <span className="finder-icon-image"><FileIcon item={item} size={56} /></span>
+          <span className="finder-icon-label">{item.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderList = () => (
+    <div className="finder-list" role="table" aria-label={labelFor(location)}>
+      <div className="finder-list-header" role="row">
+        {LIST_COLUMNS.map((column) => (
+          <button key={column.key} type="button" role="columnheader" className={sortKey === column.key ? "is-sorted" : ""} onClick={() => setSortKey(column.key)}>
+            {column.label}
+            {sortKey === column.key && <ChevronDown size={11} strokeWidth={2.6} />}
+          </button>
+        ))}
+      </div>
+      {items.map((item) => (
+        <div key={item.id} role="row" className={`finder-list-row${selected === item.id ? " is-selected" : ""}`}
+          onClick={() => setSelected(item.id)} onDoubleClick={() => openItem(item)}>
+          <span className="finder-list-name" role="cell"><FileIcon item={item} size={18} /><span>{item.name}</span></span>
+          <span role="cell">{item.date}</span>
+          <span role="cell">{item.size ?? "--"}</span>
+          <span role="cell">{kindLabel(item)}</span>
+        </div>
+      ))}
+    </div>
+  );
 
   const renderColumns = () => (
-    <div style={{ display: "flex", height: "100%", minHeight: "100%" }}>
-      {pathStack.map((segId, colIdx) => {
-        const items = sortItems(getChildrenOf(segId));
-        const activeChild = pathStack[colIdx + 1];
+    <div className="finder-columns">
+      {pathStack.map((columnId, columnIndex) => {
+        const columnItems = sortBy(childrenOf(columnId), sortKey);
+        const openChild = pathStack[columnIndex + 1];
+        const isLast = columnIndex === pathStack.length - 1;
         return (
-          <div
-            key={segId + colIdx}
-            style={{
-              width: "200px",
-              flexShrink: 0,
-              borderRight: "0.5px solid rgba(0,0,0,0.1)",
-              overflowY: "auto",
-              padding: "6px 6px",
-            }}
-          >
-            {items.length === 0 && (
-              <div style={{ fontSize: "11px", color: "rgba(0,0,0,0.35)", padding: "8px" }}>
-                Empty
-              </div>
-            )}
-            {items.map((item) => {
-              const isActive = item.id === activeChild;
-              const isSelected = colIdx === pathStack.length - 1 && item.id === selected;
-              const highlight = isActive || isSelected;
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => {
-                    if (item.kind === "folder") {
-                      setPathStack([...pathStack.slice(0, colIdx + 1), item.id]);
-                      setLocation(item.id);
-                      setSelected(null);
-                    } else {
-                      setPathStack(pathStack.slice(0, colIdx + 1));
-                      setLocation(segId);
-                      setSelected(item.id);
-                    }
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "7px",
-                    padding: "4px 8px",
-                    borderRadius: "6px",
-                    cursor: "default",
-                    userSelect: "none",
-                    background: highlight ? "rgba(0,122,255,0.9)" : "transparent",
-                    color: highlight ? "#fff" : "#1c1c1e",
-                    transition: "background 0.1s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!highlight)
-                      (e.currentTarget as HTMLElement).style.background = "rgba(120,120,128,0.12)";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!highlight)
-                      (e.currentTarget as HTMLElement).style.background = "transparent";
-                  }}
-                >
-                  <FileIcon item={item} size={16} />
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      flex: 1,
-                    }}
-                  >
-                    {item.name}
-                  </span>
-                  {item.kind === "folder" && (
-                    <div
-                      style={{
-                        width: "11px",
-                        height: "11px",
-                        backgroundColor: highlight ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.35)",
-                        WebkitMask: `url(/img/icons/caret-right.svg) center/contain no-repeat`,
-                        mask: `url(/img/icons/caret-right.svg) center/contain no-repeat`,
-                      }}
-                    />
-                  )}
-                </div>
-              );
-            })}
+          <div key={`${columnId}-${columnIndex}`} className="finder-column">
+            {columnItems.length === 0 && <p className="finder-empty">Empty</p>}
+            {columnItems.map((item) => (
+              <button key={item.id} type="button"
+                className={`finder-column-row${item.id === openChild || (isLast && item.id === selected) ? " is-selected" : ""}`}
+                onClick={() => {
+                  if (item.kind === "folder") { visit([...pathStack.slice(0, columnIndex + 1), item.id]); return; }
+                  visit(pathStack.slice(0, columnIndex + 1));
+                  setSelected(item.id);
+                }}>
+                <FileIcon item={item} size={16} />
+                <span>{item.name}</span>
+                {item.kind === "folder" && <ChevronRight size={13} strokeWidth={2.4} className="finder-column-chevron" />}
+              </button>
+            ))}
           </div>
         );
       })}
     </div>
   );
 
-  const renderIcons = () => (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))",
-        gap: "4px",
-        padding: "16px",
-      }}
-    >
-      {sorted.map((item, i) => (
-        <motion.div
-          key={item.id}
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: i * 0.025, duration: 0.25, ease: [0.34, 1.56, 0.64, 1] }}
-          onClick={() => setSelected(item.id)}
-          onDoubleClick={() => navigate(item)}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            padding: "8px 4px",
-            borderRadius: "10px",
-            cursor: "default",
-            background:
-              selected === item.id ? "rgba(0,122,255,0.2)" : "transparent",
-            border:
-              selected === item.id
-                ? "1.5px solid rgba(0,122,255,0.4)"
-                : "1.5px solid transparent",
-            transition: "background 0.15s ease, border 0.15s ease",
-            userSelect: "none",
-          }}
-          onMouseEnter={(e) => {
-            if (selected !== item.id)
-              (e.currentTarget as HTMLElement).style.background =
-                "rgba(120,120,128,0.12)";
-          }}
-          onMouseLeave={(e) => {
-            if (selected !== item.id)
-              (e.currentTarget as HTMLElement).style.background = "transparent";
-          }}
-        >
-          <FileIcon item={item} size={52} />
-          <span
-            style={{
-              marginTop: "6px",
-              fontSize: "11px",
-              color: "rgba(0,0,0,0.7)",
-              textAlign: "center",
-              lineHeight: "1.3",
-              maxWidth: "82px",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {item.name}
-          </span>
-        </motion.div>
+  const columns = viewMode === "columns" && !searching;
+  const content = (
+    <div className={`finder-content${columns ? " is-columns" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
+      {searching && items.length === 0 ? <p className="finder-empty is-centered">No Results</p>
+        : columns ? renderColumns()
+          : viewMode === "list" ? renderList()
+            : renderIcons()}
+    </div>
+  );
+
+  // ── Path bar ──────────────────────────────────────────────────────────────
+  const pathbar = (
+    <div className="finder-pathbar">
+      {pathStack.map((id, index) => (
+        <React.Fragment key={id}>
+          {index > 0 && <ChevronRight size={11} strokeWidth={2.4} className="finder-pathbar-sep" />}
+          <button type="button" onClick={() => visit(pathStack.slice(0, index + 1))} disabled={index === pathStack.length - 1}>{labelFor(id)}</button>
+        </React.Fragment>
       ))}
+      <span className="finder-status">{items.length} {items.length === 1 ? "item" : "items"}</span>
     </div>
   );
 
-  const renderList = () => (
-    <div style={{ padding: "0" }}>
-      {/* List header */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 80px 80px 80px",
-          padding: "4px 16px",
-          borderBottom: "0.5px solid rgba(0,0,0,0.1)",
-          background: "rgba(0,0,0,0.03)",
-        }}
-      >
-        {["Name", "Date", "Size", "Kind"].map((h) => (
-          <button
-            key={h}
-            onClick={() => setSortKey(h.toLowerCase() as SortKey)}
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              fontSize: "11px",
-              fontWeight: sortKey === h.toLowerCase() ? 600 : 400,
-              color:
-                sortKey === h.toLowerCase() ? "#007AFF" : "rgba(0,0,0,0.5)",
-              textAlign: "left",
-              padding: 0,
-            }}
-          >
-            {h} {sortKey === h.toLowerCase() ? "↑" : ""}
-          </button>
-        ))}
-      </div>
-      {sorted.map((item, i) => (
-        <motion.div
-          key={item.id}
-          initial={{ opacity: 0, x: -8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: i * 0.02, duration: 0.2 }}
-          onClick={() => setSelected(item.id)}
-          onDoubleClick={() => navigate(item)}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 80px 80px 80px",
-            padding: "5px 16px",
-            cursor: "default",
-            background:
-              selected === item.id
-                ? "rgba(0,122,255,0.15)"
-                : i % 2 === 0
-                  ? "transparent"
-                  : "rgba(0,0,0,0.015)",
-            transition: "background 0.1s ease",
-            borderRadius: "4px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <FileIcon item={item} size={18} />
-            <span
-              style={{
-                fontSize: "12px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {item.name}
-            </span>
-          </div>
-          <span style={{ fontSize: "11px", color: "rgba(0,0,0,0.5)", alignSelf: "center" }}>
-            {item.date}
-          </span>
-          <span style={{ fontSize: "11px", color: "rgba(0,0,0,0.5)", alignSelf: "center" }}>
-            {item.size ?? "—"}
-          </span>
-          <span style={{ fontSize: "11px", color: "rgba(0,0,0,0.5)", alignSelf: "center" }}>
-            {item.kind === "folder" ? "Folder" : item.ext?.toUpperCase() ?? "File"}
-          </span>
-        </motion.div>
-      ))}
-    </div>
-  );
-
-  // ── Toolbar ───────────────────────────────────────────────────────────────
-  const toolbarBtn = (label: string, icon: string, active = false, action = () => { }) => (
-    <motion.button
-      title={label}
-      onClick={action}
-      whileHover={{ scale: 1.08 }}
-      whileTap={{ scale: 0.94 }}
-      transition={{ duration: 0.1 }}
-      style={{
-        background: active ? "rgba(0,122,255,0.15)" : "transparent",
-        border: active ? "0.5px solid rgba(0,122,255,0.25)" : "0.5px solid transparent",
-        borderRadius: "6px",
-        cursor: "pointer",
-        padding: "4px 7px",
-        fontSize: "14px",
-        color: active ? "#007AFF" : "rgba(0,0,0,0.55)",
-        transition: "background 0.12s ease, border-color 0.12s ease, color 0.12s ease",
-        lineHeight: 1,
-      }}
-    >
-      {icon}
-    </motion.button>
-  );
-
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        background: "rgba(248,248,248,0.98)",
-        borderRadius: "0 0 14px 14px",
-        overflow: "hidden",
-        fontFamily: "'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif",
-      }}
-    >
-      {/* ── Toolbar ── */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          padding: "6px 12px",
-          borderBottom: "0.5px solid rgba(0,0,0,0.1)",
-          background: "rgba(245,245,247,0.98)",
-          backdropFilter: "blur(20px)",
-        }}
-      >
-        {/* Back / Forward */}
-        <button
-          onClick={goBack}
-          disabled={pathStack.length <= 1}
-          style={{
-            background: "none",
-            border: "none",
-            cursor: pathStack.length > 1 ? "pointer" : "default",
-            fontSize: "16px",
-            opacity: pathStack.length > 1 ? 1 : 0.3,
-            padding: "2px 6px",
-          }}
-        >
-          ‹
-        </button>
-        {!mobile && (
-          <button
-            style={{ background: "none", border: "none", fontSize: "16px", opacity: 0.3, padding: "2px 6px" }}
-          >
-            ›
-          </button>
-        )}
-
-        {/* Location label */}
-        <span
-          style={{
-            flex: 1,
-            fontSize: "13px",
-            fontWeight: 600,
-            color: "#1c1c1e",
-            textAlign: "center",
-          }}
-        >
-          {locationLabel()}
-        </span>
-
-        {/* View mode */}
-        <div style={{ display: "flex", gap: "2px" }}>
-          {toolbarBtn("Icons", "⊞", viewMode === "icons", () => setViewMode("icons"))}
-          {toolbarBtn("List", "≡", viewMode === "list", () => setViewMode("list"))}
-          {!mobile && toolbarBtn("Columns", "⊟", viewMode === "columns", () => setViewMode("columns"))}
+  if (mobile) {
+    return (
+      <>
+        <WindowTitlebar title={searching ? "Search" : labelFor(location)} />
+        <div className="finder is-mobile">
+          {toolbar}
+          <div className="finder-main">{content}</div>
         </div>
+      </>
+    );
+  }
 
-        {/* Sort */}
-        {!mobile && <select
-          value={sortKey}
-          onChange={(e) => setSortKey(e.target.value as SortKey)}
-          style={{
-            fontSize: "11px",
-            background: "rgba(0,0,0,0.06)",
-            border: "none",
-            borderRadius: "5px",
-            padding: "3px 6px",
-            cursor: "pointer",
-            outline: "none",
-            color: "#1c1c1e",
-          }}
-        >
-          <option value="name">Name</option>
-          <option value="date">Date</option>
-          <option value="size">Size</option>
-          <option value="kind">Kind</option>
-        </select>}
-
-        {/* Search */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            background: "rgba(0,0,0,0.06)",
-            borderRadius: "6px",
-            padding: "2px 8px",
-            gap: "4px",
-          }}
-        >
-          <div style={{ width: "11px", height: "11px", opacity: 0.5, backgroundColor: "currentColor", WebkitMask: "url(/img/icons/sf-icons/magnifying-glass.svg) center/contain no-repeat", mask: "url(/img/icons/sf-icons/magnifying-glass.svg) center/contain no-repeat" }} />
-          <input
-            placeholder="Search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{
-              background: "none",
-              border: "none",
-              outline: "none",
-              fontSize: mobile ? "16px" : "12px",
-              width: mobile ? "72px" : "100px",
-              color: "#1c1c1e",
-            }}
-          />
-        </div>
-      </div>
-
-      {/* ── Tab strip (breadcrumb tabs) ── */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "2px",
-          padding: "3px 12px",
-          borderBottom: "0.5px solid rgba(0,0,0,0.08)",
-          background: "rgba(245,245,247,0.95)",
-          overflowX: "auto",
-        }}
-      >
-        {pathStack.map((seg, i) => {
-          const label =
-            seg === "home"
-              ? "Adwaith"
-              : FILESYSTEM.home.find((f) => f.id === seg)?.name ?? seg;
-          const isActive = i === pathStack.length - 1;
-          return (
-            <button
-              key={seg}
-              onClick={() => {
-                const newStack = pathStack.slice(0, i + 1);
-                setPathStack(newStack);
-                setLocation(newStack[newStack.length - 1]);
-              }}
-              style={{
-                background: isActive ? "rgba(0,0,0,0.09)" : "transparent",
-                border: "none",
-                borderRadius: "6px",
-                padding: "2px 10px",
-                fontSize: "12px",
-                fontWeight: isActive ? 600 : 400,
-                color: "#1c1c1e",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Body ── */}
-      <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-        {/* Sidebar */}
-        {!mobile && <div
-          style={{
-            width: "160px",
-            flexShrink: 0,
-            borderRight: "0.5px solid rgba(0,0,0,0.1)",
-            background: "rgba(245,245,247,0.95)",
-            backdropFilter: "blur(20px)",
-            overflowY: "auto",
-            padding: "8px 0",
-          }}
-        >
-          {SIDEBAR_SECTIONS.map((section) => (
-            <div key={section.title} style={{ marginBottom: "4px" }}>
-              <div
-                style={{
-                  fontSize: "10px",
-                  fontWeight: 700,
-                  color: "rgba(0,0,0,0.35)",
-                  letterSpacing: "0.5px",
-                  textTransform: "uppercase",
-                  padding: "8px 12px 2px",
-                }}
-              >
-                {section.title}
-              </div>
-              {section.items.map((item: any) => {
-                const active = location === item.id || (item.id === "home" && location === "home");
-                return (
-                  <motion.button
-                    key={item.id}
-                    onClick={() => sidebarClick(item.id, item.parent)}
-                    whileHover={{ x: 1 }}
-                    transition={{ duration: 0.1 }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "5px 12px",
-                      background: active ? "rgba(0,122,255,0.13)" : "transparent",
-                      border: "none",
-                      cursor: "pointer",
-                      borderRadius: "6px",
-                      margin: "0 4px",
-                      width: "calc(100% - 8px)",
-                      transition: "background 0.12s ease",
-                      position: "relative",
-                    }}
-                  >
-                    {active && (
-                      <motion.div
-                        layoutId="finder-sidebar-indicator"
-                        style={{
-                          position: "absolute",
-                          left: 0,
-                          top: "18%",
-                          bottom: "18%",
-                          width: "2.5px",
-                          borderRadius: "2px",
-                          background: "#007AFF",
-                        }}
-                        transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                      />
-                    )}
-                    {item.tagColor ? (
-                      <div style={{ width: 10, height: 10, borderRadius: "50%", background: item.tagColor, flexShrink: 0 }} />
-                    ) : (
-                      <div
-                        style={{
-                          width: "14px",
-                          height: "14px",
-                          flexShrink: 0,
-                          backgroundColor: active ? "#007AFF" : "rgba(0,0,0,0.5)",
-                          WebkitMask: `url(${item.icon}) center/contain no-repeat`,
-                          mask: `url(${item.icon}) center/contain no-repeat`,
-                        }}
-                      />
-                    )}
-                    <span
-                      style={{
-                        fontSize: "12px",
-                        color: active ? "#007AFF" : "#1c1c1e",
-                        fontWeight: active ? 600 : 400,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {item.label}
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          ))}
-        </div>}
-
-        {/* Content */}
-        <div style={{ flex: 1, overflowY: "auto", overflowX: viewMode === "columns" && !search.trim() ? "auto" : "hidden" }}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location + viewMode}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              style={viewMode === "columns" && !search.trim() ? { height: "100%" } : undefined}
-            >
-              {search.trim()
-                ? renderIcons()
-                : viewMode === "columns"
-                  ? renderColumns()
-                  : viewMode === "list"
-                    ? renderList()
-                    : renderIcons()}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </div>
-
-      {/* ── Path bar ── */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "4px",
-          padding: "4px 12px",
-          borderTop: "0.5px solid rgba(0,0,0,0.08)",
-          background: "rgba(245,245,247,0.98)",
-          fontSize: "11px",
-          color: "rgba(0,0,0,0.5)",
-        }}
-      >
-        {pathStack.map((seg, i) => {
-          const label =
-            seg === "home"
-              ? "Adwaith"
-              : FILESYSTEM.home.find((f) => f.id === seg)?.name ??
-              seg;
-          return (
-            <React.Fragment key={seg}>
-              {i > 0 && <span>›</span>}
-              <button
-                onClick={() => {
-                  const newStack = pathStack.slice(0, i + 1);
-                  setPathStack(newStack);
-                  setLocation(newStack[newStack.length - 1]);
-                }}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "11px",
-                  color: i === pathStack.length - 1 ? "#1c1c1e" : "#007AFF",
-                  fontWeight: i === pathStack.length - 1 ? 500 : 400,
-                  padding: "0 2px",
-                }}
-              >
-                {label}
-              </button>
-            </React.Fragment>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Finder Window Component ─────────────────────────────────────────────
-export default function FinderWindow() {
   return (
     <>
-      <WindowTitlebar title="Finder" className="finder-titlebar" />
-      <FinderContent />
+      <WindowTitlebar className="finder-titlebar">{toolbar}</WindowTitlebar>
+      <div className="finder">
+        {sidebar}
+        <div className="finder-main">
+          {content}
+          {pathbar}
+        </div>
+      </div>
     </>
   );
 }
