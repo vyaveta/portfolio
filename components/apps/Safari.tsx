@@ -46,7 +46,6 @@ function NavSection({ section, sites, width, setGoURL }: { section: string; site
                 overflow: "hidden",
                 background: "rgba(255,255,255,0.8)",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
-                cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -119,7 +118,7 @@ function NoInternetPage() {
       <div style={{ textAlign: "center" }}>
         <div style={{ fontSize: "24px", fontWeight: 700, color: "#1c1c1e" }}>You Are Not Connected to the Internet</div>
         <div style={{ paddingTop: "16px", fontSize: "14px", color: "rgba(0,0,0,0.6)" }}>
-          This page can't be displayed because your computer is currently offline.
+          This page can&apos;t be displayed because your computer is currently offline.
         </div>
       </div>
     </div>
@@ -155,7 +154,7 @@ export default function SafariWindow() {
   };
 
   const setGoURL = (url: string) => {
-    let isValid = checkURL(url);
+    const isValid = checkURL(url);
 
     if (isValid) {
       if (url.substring(0, 7) !== "http://" && url.substring(0, 8) !== "https://")
@@ -187,7 +186,6 @@ export default function SafariWindow() {
                   background: "transparent",
                   border: "none",
                   color: state.goURL === "" ? "rgba(0,0,0,0.3)" : "rgba(0,0,0,0.6)",
-                  cursor: state.goURL === "" ? "pointer" : "not-allowed",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -205,7 +203,6 @@ export default function SafariWindow() {
                   background: "transparent",
                   border: "none",
                   color: "rgba(0,0,0,0.3)",
-                  cursor: "default",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -257,7 +254,6 @@ export default function SafariWindow() {
                   background: "transparent",
                   border: "none",
                   color: "rgba(0,0,0,0.6)",
-                  cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -273,7 +269,6 @@ export default function SafariWindow() {
                   background: "transparent",
                   border: "none",
                   color: "rgba(0,0,0,0.6)",
-                  cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -317,7 +312,6 @@ export default function SafariWindow() {
                 borderRadius: "20px",
                 fontSize: "14px",
                 fontWeight: 600,
-                cursor: "pointer",
               }}
             >
               Retry

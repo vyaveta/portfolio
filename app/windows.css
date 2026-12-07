@@ -69,11 +69,11 @@
 }
 
 .app-window-titlebar {
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .app-window-titlebar:active {
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .app-window.is-inactive .app-window-titlebar > strong {
@@ -151,14 +151,14 @@
 
 .window-resize-frame .resize-handle:hover { background: transparent; }
 
-.window-resize-frame .resize-handle.n { top: -4px; left: 10px; right: 10px; bottom: auto; width: auto; height: 8px; cursor: ns-resize; }
-.window-resize-frame .resize-handle.s { bottom: -4px; left: 10px; right: 10px; top: auto; width: auto; height: 8px; cursor: ns-resize; }
-.window-resize-frame .resize-handle.e { right: -4px; top: 10px; bottom: 10px; left: auto; height: auto; width: 8px; cursor: ew-resize; }
-.window-resize-frame .resize-handle.w { left: -4px; top: 10px; bottom: 10px; right: auto; height: auto; width: 8px; cursor: ew-resize; }
-.window-resize-frame .resize-handle.nw { top: -5px; left: -5px; right: auto; bottom: auto; width: 16px; height: 16px; cursor: nwse-resize; }
-.window-resize-frame .resize-handle.ne { top: -5px; right: -5px; left: auto; bottom: auto; width: 16px; height: 16px; cursor: nesw-resize; }
-.window-resize-frame .resize-handle.sw { bottom: -5px; left: -5px; right: auto; top: auto; width: 16px; height: 16px; cursor: nesw-resize; }
-.window-resize-frame .resize-handle.se { bottom: -5px; right: -5px; left: auto; top: auto; width: 16px; height: 16px; cursor: nwse-resize; }
+.window-resize-frame .resize-handle.n { top: -4px; left: 10px; right: 10px; bottom: auto; width: auto; height: 8px; cursor: var(--cursor-ns); }
+.window-resize-frame .resize-handle.s { bottom: -4px; left: 10px; right: 10px; top: auto; width: auto; height: 8px; cursor: var(--cursor-ns); }
+.window-resize-frame .resize-handle.e { right: -4px; top: 10px; bottom: 10px; left: auto; height: auto; width: 8px; cursor: var(--cursor-ew); }
+.window-resize-frame .resize-handle.w { left: -4px; top: 10px; bottom: 10px; right: auto; height: auto; width: 8px; cursor: var(--cursor-ew); }
+.window-resize-frame .resize-handle.nw { top: -5px; left: -5px; right: auto; bottom: auto; width: 16px; height: 16px; cursor: var(--cursor-nwse); }
+.window-resize-frame .resize-handle.ne { top: -5px; right: -5px; left: auto; bottom: auto; width: 16px; height: 16px; cursor: var(--cursor-nesw); }
+.window-resize-frame .resize-handle.sw { bottom: -5px; left: -5px; right: auto; top: auto; width: 16px; height: 16px; cursor: var(--cursor-nesw); }
+.window-resize-frame .resize-handle.se { bottom: -5px; right: -5px; left: auto; top: auto; width: 16px; height: 16px; cursor: var(--cursor-nwse); }
 
 /* ─── Snap preview while dragging to a screen edge ───────────────────────── */
 .window-snap-preview {
@@ -1744,7 +1744,7 @@ body,
 .music-table th { padding: 0 10px 6px; text-align: left; font-size: 11px; font-weight: 500; color: var(--music-muted); border-bottom: 0.5px solid var(--music-line); }
 .music-table td { padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 .music-table td:not(:first-child) { color: var(--music-muted); }
-.music-table tbody tr { cursor: default; }
+.music-table tbody tr { cursor: var(--cursor-default); }
 .music-table tbody tr:nth-child(even) { background: var(--music-hover); }
 .music-table tbody tr.is-selected { background: var(--music-accent); color: #fff; }
 .music-table tbody tr.is-selected td { color: #fff; }
@@ -2543,7 +2543,7 @@ body,
   color: #1d1d1f;
   font-size: 13px;
   text-align: left;
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 .popup-button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
 .popup-button-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2600,4 +2600,723 @@ body,
 @media (pointer: coarse) {
   .popup-menu-item { height: 36px; font-size: 15px; }
   .popup-menu-heading { font-size: 12px; }
+}
+
+/* ─── Liquid glass (macOS Tahoe) ─────────────────────────────────────────────
+ * A light tint over a strong blur, with a bright rim where light catches the edge.
+ * Used by the menus, Control Center and the Finder toolbar. */
+:root {
+  --glass-blur: blur(28px) saturate(1.9);
+  --glass-panel: rgba(246, 246, 248, 0.5);
+  --glass-platter: rgba(255, 255, 255, 0.5);
+  --glass-control: rgba(255, 255, 255, 0.72);
+  --glass-rim: rgba(255, 255, 255, 0.8);
+  --glass-hairline: rgba(0, 0, 0, 0.12);
+  --glass-text: #1d1d1f;
+  --glass-text-secondary: rgba(60, 60, 67, 0.65);
+  --glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --glass-track: rgba(0, 0, 0, 0.1);
+  --menu-glass: rgba(246, 246, 248, 0.74);
+}
+
+:root[data-theme="dark"] {
+  --glass-panel: rgba(34, 34, 36, 0.52);
+  --glass-platter: rgba(255, 255, 255, 0.09);
+  --glass-control: rgba(255, 255, 255, 0.16);
+  --glass-rim: rgba(255, 255, 255, 0.24);
+  --glass-hairline: rgba(255, 255, 255, 0.12);
+  --glass-text: #f5f5f7;
+  --glass-text-secondary: rgba(235, 235, 245, 0.6);
+  --glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --glass-track: rgba(255, 255, 255, 0.16);
+  --menu-glass: rgba(38, 38, 40, 0.74);
+}
+
+/* The rim: a 1px gradient ring drawn inside the border radius. */
+.glass-rim::before,
+.control-center::before,
+.cc-module::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(155deg, var(--glass-rim), transparent 34%, transparent 66%, color-mix(in srgb, var(--glass-rim) 50%, transparent));
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* ─── Menus: Tahoe glass, rounder corners, rounded highlight ─────────────── */
+.mac-menu-popover,
+:root[data-theme="dark"] .mac-menu-popover {
+  padding: 5px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--menu-glass);
+  color: var(--glass-text);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22), 0 0 0 0.5px var(--glass-hairline), inset 0 0.5px 0 rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  font-size: 13px;
+  animation: mac-menu-in 0.12s ease-out both;
+}
+
+@keyframes mac-menu-in { from { opacity: 0; } }
+
+.mac-menu-item {
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.mac-menu-divider { margin: 5px 10px; }
+.mac-menu-heading { margin: 0; padding: 3px 10px 1px; font-size: 11px; font-weight: 600; color: var(--glass-text-secondary); }
+
+.mac-menu-item { gap: 7px; }
+.mac-menu-icon { display: grid; flex-shrink: 0; place-items: center; width: 16px; }
+.mac-menu-label { flex: 1; min-width: 0; }
+/* As in AppKit: once any item in a menu has an icon, every title lines up after the icon column. */
+.mac-menu-popover:has(.mac-menu-icon) .mac-menu-item:not(:has(.mac-menu-icon)) { padding-left: 33px; }
+/* Shortcuts are the same size as the title, in the secondary color, with the glyphs spaced a little. */
+.mac-menu-item small { margin-left: auto; padding-left: 22px; color: var(--glass-text-secondary); font-size: 13px; letter-spacing: 0.08em; }
+.mac-menu-submenu { flex-shrink: 0; margin-left: auto; margin-right: -3px; color: var(--glass-text-secondary); }
+:root .mac-menu-popover .mac-menu-item:not(:disabled):hover small,
+:root .mac-menu-popover .mac-menu-item:not(:disabled):hover .mac-menu-submenu { color: rgba(255, 255, 255, 0.85); }
+
+.popup-menu { border-radius: 12px; background: var(--menu-glass); }
+.popup-menu-item { border-radius: 7px; }
+
+/* ─── Menu bar: no hover highlight; the open menu's title gets a glass capsule ── */
+.macos-menu-bar { font-size: 13px; }
+.macos-menu-button { border-radius: 999px; padding: 0 9px; }
+.macos-menu-button:hover { background: transparent; }
+.macos-menu-button.active {
+  background: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+.macos-menu-button.icon-only { width: 30px; padding: 0; }
+.macos-menu-button.date-button { gap: 6px; padding: 0 9px; }
+
+/* ─── Switch (the small one used in menus) ───────────────────────────────── */
+.mac-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 26px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  transition: background 0.18s ease;
+}
+
+.mac-switch span {
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s var(--ease-out-mac);
+}
+
+.mac-switch[aria-checked="true"] { background: var(--accent); }
+.mac-switch[aria-checked="true"] span { transform: translateX(11px); }
+.mac-switch:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+:root[data-theme="dark"] .mac-switch:not([aria-checked="true"]) { background: rgba(255, 255, 255, 0.18); }
+
+/* ─── Wi-Fi menu ─────────────────────────────────────────────────────────── */
+.mac-menu-popover.wifi-menu { width: 272px; }
+.wifi-menu-header { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; }
+.wifi-menu-header strong { font-size: 13px; font-weight: 700; }
+.wifi-network { display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 8px; }
+.wifi-network-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; }
+.wifi-network-lock { margin-left: auto; opacity: 0.45; }
+
+/* ─── Control Center ─────────────────────────────────────────────────────────
+ * components/menus/ControlCenterMenu.tsx. Glass modules on a four-column grid:
+ * connectivity (2 × 3) beside three toggles (2 × 1 each), then full-width sliders. */
+.control-center {
+  position: absolute;
+  top: calc(var(--menu-bar-height) + 6px);
+  right: 8px;
+  z-index: 110;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  width: 320px;
+  padding: 12px;
+  border-radius: 26px;
+  color: var(--glass-text);
+  background: var(--glass-panel);
+  box-shadow: var(--glass-shadow), 0 0 0 0.5px var(--glass-hairline);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  font-size: 13px;
+  pointer-events: auto;
+  user-select: none;
+  transform-origin: top right;
+  animation: cc-in 0.22s var(--ease-out-mac) both;
+}
+
+@keyframes cc-in { from { opacity: 0; transform: translateY(-4px) scale(0.96); } }
+
+.cc-module {
+  position: relative;
+  border-radius: 18px;
+  background: var(--glass-platter);
+  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.07);
+}
+
+.cc-connectivity {
+  grid-column: span 2;
+  grid-row: span 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 6px;
+}
+
+.cc-row,
+.cc-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.cc-row { padding: 5px 6px; border-radius: 13px; background: transparent; }
+.cc-pill { grid-column: span 2; height: 52px; padding: 0 10px; }
+
+.cc-label { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.cc-label strong { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cc-label small { overflow: hidden; font-size: 11px; color: var(--glass-text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+
+.cc-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--glass-control);
+  color: var(--glass-text);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.55), 0 0.5px 1.5px rgba(0, 0, 0, 0.14);
+  transition: background 0.16s ease, color 0.16s ease, filter 0.1s ease;
+}
+
+.cc-icon.is-on { background: var(--accent); color: #fff; }
+.tone-focus .cc-icon.is-on { background: #5e5ce6; }
+.tone-warm .cc-icon.is-on { background: #ff9f0a; }
+.cc-row:active .cc-icon,
+.cc-pill:active .cc-icon { filter: brightness(0.9); }
+.cc-row:focus-visible,
+.cc-pill:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
+
+.cc-slider-module { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+.cc-module-title { padding-left: 2px; font-size: 13px; font-weight: 600; }
+
+/* A thick capsule: white fill up to the knob, the glyph drawn over the start of the track. */
+.cc-slider { --knob: 24px; position: relative; height: var(--knob); }
+
+.cc-slider input {
+  display: block;
+  width: 100%;
+  height: var(--knob);
+  margin: 0;
+  border-radius: 999px;
+  outline: none;
+  background: linear-gradient(90deg, #fff 0 calc(var(--knob) / 2 + (100% - var(--knob)) * var(--fill)), var(--glass-track) 0);
+  box-shadow: inset 0 0.5px 1.5px rgba(0, 0, 0, 0.14);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cc-slider input::-webkit-slider-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0.5px 3px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cc-slider input::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0.5px 3px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+.cc-slider input::-moz-range-track { background: transparent; }
+.cc-slider input:focus-visible { box-shadow: inset 0 0.5px 1.5px rgba(0, 0, 0, 0.14), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+.cc-slider-icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  color: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+/* Phone: the same panel as a sheet over a dimmed screen. */
+.cc-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 52px 12px 0;
+  background: rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: os-fade-in 0.2s ease both;
+}
+
+.control-center.is-sheet {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: min(360px, calc(100vw - 24px));
+  transform-origin: top center;
+}
+
+@media (pointer: coarse) {
+  .cc-pill { height: 58px; }
+  .cc-slider { --knob: 30px; }
+  .cc-slider-icon { left: 8px; }
+}
+
+/* ─── Pull-down menus (components/popup-button.tsx) ──────────────────────── */
+.popup-menu-title { padding: 4px 10px 3px; font-size: 11px; font-weight: 600; opacity: 0.5; }
+.popup-menu.is-below { animation: popup-menu-drop 0.14s var(--ease-out-mac) both; transform-origin: top left; }
+@keyframes popup-menu-drop { from { opacity: 0; transform: translateY(-3px) scale(0.98); } }
+
+.pulldown-button { display: flex; align-items: center; border: 0; color: inherit; font: inherit; }
+
+/* ─── Finder (components/apps/Finder.tsx) ────────────────────────────────────
+ * Tahoe layout: the title bar is a transparent toolbar laid over the window, the sidebar floats as an
+ * inset glass panel with the traffic lights inside it, and the content runs to the window edges. */
+.app-window.finder-window {
+  --finder-sidebar: 188px;
+  --finder-toolbar: 52px;
+  --finder-bg: #fff;
+  --finder-text: #1d1d1f;
+  --finder-secondary: rgba(60, 60, 67, 0.62);
+  --finder-line: rgba(0, 0, 0, 0.08);
+  --finder-zebra: rgba(0, 0, 0, 0.03);
+  --finder-sidebar-bg: rgba(242, 242, 246, 0.94);
+  --finder-selected: rgba(0, 0, 0, 0.08);
+  --finder-control: rgba(255, 255, 255, 0.82);
+  background: var(--finder-bg);
+  color: var(--finder-text);
+  font-size: 13px;
+}
+
+:root[data-theme="dark"] .app-window.finder-window {
+  --finder-bg: #1e1e1e;
+  --finder-text: #f5f5f7;
+  --finder-secondary: rgba(235, 235, 245, 0.6);
+  --finder-line: rgba(255, 255, 255, 0.08);
+  --finder-zebra: rgba(255, 255, 255, 0.035);
+  --finder-sidebar-bg: rgba(255, 255, 255, 0.065);
+  --finder-selected: rgba(255, 255, 255, 0.12);
+  --finder-control: rgba(255, 255, 255, 0.1);
+  background: var(--finder-bg);
+}
+
+.app-window-titlebar.finder-titlebar,
+:root[data-theme="dark"] .finder-window .app-window-titlebar.finder-titlebar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 3;
+  height: var(--finder-toolbar);
+  padding: 0 0 0 22px;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  container: finder-bar / inline-size;
+}
+
+.finder-toolbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--finder-sidebar) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--finder-toolbar);
+  padding: 0 10px 0 12px;
+}
+
+.finder-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.app-window.is-inactive .finder-title { opacity: 0.5; }
+
+/* Toolbar controls sit in glass capsules. */
+.finder-capsule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--finder-control);
+  color: var(--finder-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.07), inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+:root[data-theme="dark"] .finder-capsule { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.1), inset 0 0.5px 0 rgba(255, 255, 255, 0.14); }
+
+.finder-capsule > button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+}
+
+.finder-capsule > button:disabled { opacity: 0.3; }
+.finder-capsule > button:not(:disabled):active,
+.finder-sort:active,
+.finder-sort.is-open { background-color: var(--finder-selected); }
+.finder-views > button { width: 32px; }
+.finder-views > button[aria-checked="true"] { background: var(--finder-selected); }
+.finder-sort { gap: 3px; padding: 0 9px 0 10px; }
+.finder-capsule:focus-visible,
+.finder-capsule > button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+
+.finder-search { gap: 6px; width: 160px; padding: 0 12px; color: var(--finder-secondary); }
+.finder-search:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.9); }
+
+.finder-search input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--finder-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.finder-search input::placeholder { color: var(--finder-secondary); }
+.finder-search input::-webkit-search-cancel-button { display: none; }
+
+/* A narrow window: as in Finder, the search field folds into a magnifier button and opens out when
+   clicked (or while it holds a search), so the folder name keeps its room. */
+@container finder-bar (max-width: 760px) {
+  .finder-search { flex: 0 0 32px; gap: 0; width: auto; padding: 0; justify-content: center; transition: flex-basis 0.18s ease, padding 0.18s ease; }
+  .finder-search input { flex: 0 0 0; opacity: 0; }
+  .finder-search:focus-within,
+  .finder-search:has(input:not(:placeholder-shown)) { flex: 0 1 140px; gap: 6px; padding: 0 12px; justify-content: flex-start; }
+  .finder-search:focus-within input,
+  .finder-search:has(input:not(:placeholder-shown)) input { flex: 1; opacity: 1; }
+}
+
+/* Sidebar and content */
+.finder { position: relative; display: flex; flex: 1; min-height: 0; }
+
+.finder-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 12px;
+  width: var(--finder-sidebar);
+  margin: 8px 0 8px 8px;
+  padding: 44px 8px 10px;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: var(--finder-sidebar-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07), 0 0 0 0.5px rgba(0, 0, 0, 0.07), inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+  scrollbar-width: none;
+  user-select: none;
+}
+
+:root[data-theme="dark"] .finder-sidebar { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.08), inset 0 0.5px 0 rgba(255, 255, 255, 0.12); }
+
+.finder-sidebar-section { display: flex; flex-direction: column; gap: 1px; }
+.finder-sidebar h3 { margin: 0 0 2px; padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--finder-secondary); }
+
+.finder-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.finder-sidebar-item.is-selected { background: var(--finder-selected); }
+.finder-sidebar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.finder-sidebar-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.finder-tag { flex-shrink: 0; width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; }
+
+.finder-main { display: flex; flex: 1; flex-direction: column; min-width: 0; padding-top: var(--finder-toolbar); }
+.finder-content { flex: 1; min-height: 0; overflow: auto; }
+.finder-content.is-columns { overflow-y: hidden; }
+.finder-empty { margin: 0; padding: 8px; font-size: 12px; color: var(--finder-secondary); }
+.finder-empty.is-centered { padding: 40px 0; text-align: center; font-size: 13px; }
+
+/* Icons: a grey plate behind the icon and an accent capsule behind the name, like macOS. */
+.finder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px 4px; padding: 12px 16px; align-content: start; }
+
+.finder-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.finder-icon-image { display: grid; place-items: center; width: 70px; height: 66px; border-radius: 9px; }
+.finder-icon-label { max-width: 94px; padding: 1px 5px; overflow: hidden; border-radius: 4px; font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.finder-icon.is-selected .finder-icon-image { background: var(--finder-selected); }
+.finder-icon.is-selected .finder-icon-label { background: var(--accent); color: #fff; }
+.finder-icon:focus-visible .finder-icon-image { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* List: sticky header, zebra rows, rounded accent selection. */
+.finder-list { padding: 0 10px 10px; }
+
+.finder-list-header,
+.finder-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px 70px 128px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.finder-list-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  margin: 0 -10px 2px;
+  padding: 0 18px;
+  border-bottom: 0.5px solid var(--finder-line);
+  background: var(--finder-bg);
+}
+
+.finder-list-header button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--finder-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.finder-list-header button.is-sorted { color: var(--finder-text); font-weight: 600; }
+.finder-list-row { height: 26px; border-radius: 6px; color: var(--finder-secondary); font-size: 12px; user-select: none; }
+.finder-list-row:nth-child(odd) { background: var(--finder-zebra); }
+.finder-list-row.is-selected { background: var(--accent); color: rgba(255, 255, 255, 0.85); }
+.finder-list-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder-list-name { display: flex; align-items: center; gap: 7px; color: var(--finder-text); font-size: 13px; }
+.finder-list-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder-list-row.is-selected .finder-list-name { color: #fff; }
+
+/* Columns */
+.finder-columns { display: flex; height: 100%; }
+.finder-column { flex-shrink: 0; width: 210px; padding: 6px; overflow-y: auto; border-right: 0.5px solid var(--finder-line); }
+
+.finder-column-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.finder-column-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder-column-row.is-selected { background: var(--accent); color: #fff; }
+.finder-column-chevron { flex-shrink: 0; opacity: 0.45; }
+.finder-column-row.is-selected .finder-column-chevron { opacity: 0.9; }
+
+/* Path bar and item count along the bottom. */
+.finder-pathbar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 1px;
+  height: 28px;
+  padding: 0 12px;
+  border-top: 0.5px solid var(--finder-line);
+  color: var(--finder-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.finder-pathbar button { padding: 2px 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; }
+.finder-pathbar button:disabled { color: var(--finder-text); }
+.finder-pathbar button:not(:disabled):hover { color: var(--finder-text); }
+.finder-pathbar-sep { flex-shrink: 0; opacity: 0.5; }
+.finder-status { margin-left: auto; padding-left: 12px; }
+
+/* Phone: a normal title bar, the toolbar as a row under it, no sidebar. */
+.finder.is-mobile { flex-direction: column; }
+.finder.is-mobile .finder-toolbar { position: static; height: 52px; padding: 0 12px; }
+.finder.is-mobile .finder-title { display: none; }
+.finder.is-mobile .finder-search { flex: 1; width: auto; min-width: 0; height: 36px; }
+.finder.is-mobile .finder-capsule { height: 36px; }
+.finder.is-mobile .finder-search input { font-size: 16px; }
+.finder.is-mobile .finder-main { padding-top: 0; }
+.is-mobile .finder-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.is-mobile .finder-list-header,
+.is-mobile .finder-list-row { grid-template-columns: minmax(0, 1fr) 72px; }
+.is-mobile .finder-list-header > :nth-child(n + 3),
+.is-mobile .finder-list-row > :nth-child(n + 3) { display: none; }
+
+/* ───────────────────────── Cursor ─────────────────────────
+   macOS shows the arrow almost everywhere: over buttons, the Dock, title bars, menus and sliders. The hand
+   is only for links, and the I-beam only for text you can type in. The SVGs are drawn after the macOS
+   cursors; the keyword after each is the fallback. */
+:root {
+  --cursor-default: url("/cursors/default.svg") 4 2, default;
+  --cursor-pointer: url("/cursors/pointer.svg") 10 3, pointer;
+  --cursor-text: url("/cursors/text.svg") 12 12, text;
+  --cursor-ew: url("/cursors/ew-resize.svg") 12 12, ew-resize;
+  --cursor-ns: url("/cursors/ns-resize.svg") 12 12, ns-resize;
+  --cursor-nwse: url("/cursors/nwse-resize.svg") 12 12, nwse-resize;
+  --cursor-nesw: url("/cursors/nesw-resize.svg") 12 12, nesw-resize;
+}
+
+html { cursor: var(--cursor-default); }
+
+/* Unlayered, so it beats the pointer and grab cursors in the layered styles (Dock icons, the boot screen,
+   title bars). Rules here with a class or attribute in them still win over it. */
+*, ::before, ::after { cursor: inherit; }
+
+a[href] { cursor: var(--cursor-pointer); }
+
+input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"], [type="number"]),
+textarea,
+[contenteditable="true"],
+[contenteditable=""],
+.terminal-window-body { cursor: var(--cursor-text); }
+
+.terminal-rain-overlay { cursor: var(--cursor-default); }
+
+/* ───────────────────────── Desktop welcome ─────────────────────────
+   The greeting in the middle of the wallpaper: above it, under the widgets, icons and windows. Only the
+   text takes the pointer; the rest of the area lets clicks through to the desktop. */
+.desktop-welcome {
+  /* Width the text may take and stay centred: clear of the widgets on the left (384px) and the desktop
+     icons on the right (about 220px). */
+  --welcome-room: calc(100vw - 800px);
+  position: absolute;
+  inset: var(--menu-bar-height) 0 calc(var(--dock-icon-size) + 40px);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.desktop-welcome-text {
+  margin: 0;
+  padding: 24px 48px;
+  color: rgba(255, 255, 255, 0.96);
+  font-family: var(--font-georama), "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 4px 30px rgba(0, 0, 0, 0.32);
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: auto;
+  animation: desktop-welcome-in 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.desktop-welcome:not(:has(~ .desktop-widget-grid)) { --welcome-room: calc(100vw - 480px); }
+
+/* Each line shrinks to fit the room: the subtitle is about 14.6em wide, the title about 3.7em. */
+.desktop-welcome-subtitle { display: block; font-size: clamp(14px, min(2.1vw, var(--welcome-room) / 14.6), 30px); font-weight: 300; letter-spacing: 0.01em; }
+.desktop-welcome-title { display: block; margin-top: 0.02em; font-size: clamp(48px, min(9vw, var(--welcome-room) / 3.7), 150px); font-style: italic; font-weight: 400; line-height: 1.05; letter-spacing: -0.01em; }
+
+/* Letters follow the pointer quickly while it's over the text, and settle back slowly once it leaves. */
+.desktop-welcome-text [data-line] > span { transition: font-weight 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.desktop-welcome-text:hover [data-line] > span { transition-duration: 0.3s; }
+
+@keyframes desktop-welcome-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Too narrow to sit beside the widgets: leave that wallpaper to them. */
+@media (max-width: 999px) {
+  .desktop-welcome:has(~ .desktop-widget-grid) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-welcome-text { animation: none; }
+  .desktop-welcome-text [data-line] > span { transition: none; }
 }

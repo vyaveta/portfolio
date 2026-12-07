@@ -41,7 +41,6 @@ export default function SpotifyWindow() {
                 borderRadius: "20px",
                 fontSize: "14px",
                 fontWeight: 600,
-                cursor: "pointer",
               }}
             >
               Retry
