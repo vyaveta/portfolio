@@ -1,6 +1,7 @@
 "use client";
 
 import { createElement, useCallback, useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import Dock from "@/components/dock";
 import AboutThisMacModal from "@/components/about-this-mac-modal";
 import DesktopIcons from "@/components/desktop-icons";
@@ -18,12 +19,13 @@ import DesktopWelcome from "@/components/desktop-welcome";
 import DesktopWidgets from "@/components/widgets/desktop-widgets";
 import { useClock } from "@/components/widgets/use-clock";
 import TopBar from "@/components/menus/TopBar";
-import ControlCenterMenu from "@/components/menus/ControlCenterMenu";
 import ContextMenu from "@/components/menus/ContextMenu";
 import { WindowManagerProvider, useWindowManager } from "@/components/window-manager/store";
 import WindowLayer, { getAppComponent } from "@/components/window-manager/window-layer";
 import { MobileWindow } from "@/components/window-manager/window";
-import { PhoneHome, PhoneLockScreen, PhoneSearch, PhoneStatusBar, phoneTone } from "@/components/phone";
+import { PhoneHome, PhoneIslandAlert, PhoneLockScreen, PhoneSearch, PhoneStatusBar, phoneTone } from "@/components/phone";
+import { PhoneControlCenter, PhoneNotificationCenter } from "@/components/phone-panels";
+import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import { getSettings, getWallpaper, updateSettings, useIsDark, useSettings } from "@/lib/settings";
 import { DESKTOP_APPS, LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
@@ -115,17 +117,6 @@ function LoginScreen({ onLogin, onPower }: { onLogin: () => void; onPower: (acti
   );
 }
 
-/** Phone Control Center: the same modules as the menu bar's, as a sheet. Tap outside to close. */
-function ControlCenterSheet({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="cc-sheet-backdrop" onClick={onClose}>
-      <div onClick={(event) => event.stopPropagation()}>
-        <ControlCenterMenu className="is-sheet" />
-      </div>
-    </div>
-  );
-}
-
 /** Applies appearance, accent, wallpaper and Dock size from System Settings to the whole page. */
 function SettingsEffects() {
   const { accent, wallpaper, dockSize } = useSettings();
@@ -175,6 +166,29 @@ function Os() {
   ]);
   const settings = useSettings();
   const dark = useIsDark();
+  // On a phone, Back closes Siri like anything else that's open (the other layers register themselves).
+  usePhoneBack(isMobile && siri, () => setSiri(false), BACK_LEVEL.overlay);
+  // Back at the Home Screen (or Lock Screen) doesn't leave the site straight away: the Dynamic Island asks
+  // for another Back first. Home catches Back again after the next tap, since a page may only start
+  // catching it after one (see lib/phone-back.ts).
+  const phoneOn = isMobile && screen !== "boot";
+  const [homeCatchesBack, setHomeCatchesBack] = useState(true);
+  const [exitHint, setExitHint] = useState(0);
+  usePhoneBack(phoneOn && homeCatchesBack, () => { setHomeCatchesBack(false); setExitHint(Date.now()); }, BACK_LEVEL.home);
+  useEffect(() => {
+    if (homeCatchesBack || !phoneOn) return;
+    const rearm = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === "Escape") return;
+      setHomeCatchesBack(true);
+      setExitHint(0);
+    };
+    window.addEventListener("pointerup", rearm, true);
+    window.addEventListener("keydown", rearm, true);
+    return () => {
+      window.removeEventListener("pointerup", rearm, true);
+      window.removeEventListener("keydown", rearm, true);
+    };
+  }, [homeCatchesBack, phoneOn]);
   const { brightness, focusMode, nightShift } = settings;
   const setBrightness = (value: number) => updateSettings({ brightness: value });
 
@@ -354,8 +368,16 @@ function Os() {
               )}
               <PhoneStatusBar tone={phoneTone(mobileApp?.id ?? null, dark)} onNotifications={() => setPanel("notifications")} onControl={() => setPanel("control")} />
               {spotlight && <PhoneSearch onClose={() => setSpotlight(false)} onOpen={(id) => launch(id)} />}
-              {panel === "control" && <ControlCenterSheet onClose={() => setPanel(null)} />}
-              {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}
+              {panel === "control" && <PhoneControlCenter onClose={() => setPanel(null)} onOpenApp={(id) => launch(id)} />}
+              {panel === "notifications" && (
+                <PhoneNotificationCenter
+                  notifications={notifications}
+                  onClose={() => setPanel(null)}
+                  onOpenApp={(id) => launch(id)}
+                  onClear={() => setNotifications([])}
+                  onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))}
+                />
+              )}
             </>
           ) : (
             <>
@@ -385,6 +407,9 @@ function Os() {
       {screen === "login" && !isMobile && <LoginScreen onLogin={login} onPower={power} />}
       {/* The phone's Lock Screen slides up over the Home Screen, which starts rendering as it begins to move. */}
       {screen === "login" && isMobile && <PhoneLockScreen onReveal={() => setHasSession(true)} onUnlock={(appId) => { login(); if (appId) launch(appId); }} />}
+      {phoneOn && exitHint > 0 && (
+        <PhoneIslandAlert key={exitHint} icon={<ArrowLeft size={16} strokeWidth={2.8} />} text="Go back again to exit" onDone={() => setExitHint(0)} />
+      )}
     </>
   );
 }

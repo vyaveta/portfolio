@@ -1,15 +1,17 @@
 "use client";
 
-// The portfolio on a phone, dressed as an iPhone: the status bar with the Dynamic Island, the Lock Screen,
-// the Home Screen with widgets and a Dock, Spotlight search, and the home indicator that leads back home.
+// The portfolio on a phone, dressed as an iPhone: the status bar with the Dynamic Island and its alerts, the Lock
+// Screen, the Home Screen (the welcome greeting and widgets, pages you swipe between, a Dock), Spotlight search
+// (tap the Search pill or pull the Home Screen down), and the home indicator that leads back home.
 // Only the phone layout uses this file; the laptop view never renders it.
 
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type TouchEvent, type UIEvent, type WheelEvent } from "react";
 import { Camera, Flashlight, Lock, Search } from "lucide-react";
 import CalendarWidget from "@/components/widgets/calendar-widget";
 import ClockWidget from "@/components/widgets/clock-widget";
 import { useBattery } from "@/components/widgets/use-battery";
 import { useClock } from "@/components/widgets/use-clock";
+import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import { useSettings } from "@/lib/settings";
 import { LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
@@ -33,7 +35,7 @@ const labelFor = (app: AppDefinition) => PHONE_LABELS[app.id] ?? app.desktopLabe
 const apps = (ids: AppId[]) => ids.map(getApp).filter((app): app is AppDefinition => Boolean(app));
 
 /** Hours and minutes without AM/PM, as the status bar and Lock Screen show them. */
-function shortTime(date: Date) {
+export function shortTime(date: Date) {
   const cycle = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hourCycle ?? "h12";
   const hours = cycle === "h12" || cycle === "h11" ? date.getHours() % 12 || 12 : String(date.getHours()).padStart(2, "0");
   return `${hours}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -50,7 +52,7 @@ const TILES: Partial<Record<AppId, Tile>> = {
   resume: { background: "#fff", glyph: "#e5322d" },
 };
 
-function AppIcon({ app }: { app: AppDefinition }) {
+export function AppIcon({ app }: { app: AppDefinition }) {
   const tile = TILES[app.id] ?? {};
   const style = { background: tile.background, "--icon-scale": tile.scale } as CSSProperties;
   if (tile.glyph) {
@@ -154,21 +156,110 @@ export function PhoneStatusBar({ tone, showTime = true, onNotifications, onContr
 }
 
 // ─── Home Screen ─────────────────────────────────────────────────────────────
+/** The row of apps on the first page, under the greeting and widgets. The rest are a page to the right. */
+const FIRST_PAGE: AppId[] = ["terminal", "resume", "github", "linkedin"];
+
+const WELCOME = [
+  { text: "Hola, I’m Adwaith! Welcome to my", className: "phone-welcome-subtitle" },
+  { text: "Portfolio.", className: "phone-welcome-title" },
+];
+
+/** The laptop's greeting, over the wallpaper at the top of the first page. Its letters swell in a wave as
+ *  it appears, and again when it's tapped. */
+function PhoneWelcome() {
+  const [wave, setWave] = useState(0);
+  return (
+    <h1 className="phone-welcome" onClick={() => setWave((count) => count + 1)}>
+      <span className="sr-only">{WELCOME.map((line) => line.text).join(" ")}</span>
+      {WELCOME.map((line) => (
+        <span key={`${line.text}-${wave}`} className={`phone-welcome-line ${line.className}`} aria-hidden="true">
+          {[...line.text].map((char, index) => <span key={index} style={{ "--i": index } as CSSProperties}>{char}</span>)}
+        </span>
+      ))}
+    </h1>
+  );
+}
+
+/** The Home Screen: pages you swipe between, the Spotlight pill (which shows the page dots while you
+ *  swipe, as on iOS) and the Dock. Pull down on a page for Spotlight. */
 export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpen: (id: AppId) => void; onSearch: () => void }) {
-  const pageApps = LAUNCHABLE_APPS.filter((app) => !DOCK.includes(app.id));
+  const pages = [apps(FIRST_PAGE), LAUNCHABLE_APPS.filter((app) => !DOCK.includes(app.id) && !FIRST_PAGE.includes(app.id))];
+  const [page, setPage] = useState(0);
+  const [paging, setPaging] = useState(false);
+  const timers = useRef({ settle: 0, wheel: 0 });
+  const pull = useRef<{ x: number; y: number; id: number } | null>(null);
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => window.clearTimeout(pending.settle);
+  }, []);
+
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const pager = event.currentTarget;
+    setPage(Math.round(pager.scrollLeft / pager.clientWidth));
+    setPaging(true);
+    window.clearTimeout(timers.current.settle);
+    timers.current.settle = window.setTimeout(() => setPaging(false), 900);
+  };
+
+  // A mouse wheel turns the pages too. (Touch and trackpads scroll sideways by themselves.)
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(event.deltaY) < 20 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (event.timeStamp - timers.current.wheel < 450) return;
+    timers.current.wheel = event.timeStamp;
+    const pager = event.currentTarget;
+    pager.scrollBy({ left: Math.sign(event.deltaY) * pager.clientWidth, behavior: reducedMotion() ? "auto" : "smooth" });
+  };
+
+  // Pulling down on a page opens Spotlight; a sideways pull is a page turn instead.
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    pull.current = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const from = pull.current;
+    if (!from || from.id !== event.pointerId) return;
+    const dx = event.clientX - from.x;
+    const dy = event.clientY - from.y;
+    if (Math.abs(dx) > 30 && Math.abs(dx) > dy) pull.current = null;
+    else if (dy > 56) { pull.current = null; onSearch(); }
+  };
+  const endPull = () => { pull.current = null; };
+
   return (
     <section className="phone-home" aria-label="Home Screen" inert={hidden} aria-hidden={hidden || undefined}>
-      <div className="phone-home-page">
-        {/* Two small widgets, each the size of four icons, with its name underneath like iOS. */}
-        <div className="nc-widgets phone-widgets">
-          <div className="phone-widget"><CalendarWidget compact /><span>Calendar</span></div>
-          <div className="phone-widget"><ClockWidget compact /><span>Clock</span></div>
-        </div>
-        <div className="phone-grid">
-          {pageApps.map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} />)}
-        </div>
+      <div
+        className="phone-pages"
+        onScroll={onScroll}
+        onWheel={onWheel}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endPull}
+        onPointerCancel={endPull}
+      >
+        {pages.map((list, index) => (
+          <div key={index} className="phone-home-page" role="group" aria-label={`Page ${index + 1} of ${pages.length}`}>
+            {index === 0 && (
+              <>
+                <PhoneWelcome />
+                {/* Two small widgets, each the size of four icons, with its name underneath like iOS. */}
+                <div className="nc-widgets phone-widgets">
+                  <div className="phone-widget"><CalendarWidget compact /><span>Calendar</span></div>
+                  <div className="phone-widget"><ClockWidget compact /><span>Clock</span></div>
+                </div>
+              </>
+            )}
+            <div className="phone-grid">
+              {list.map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} />)}
+            </div>
+          </div>
+        ))}
       </div>
-      <button type="button" className="phone-search-pill" onClick={onSearch}><Search size={12} strokeWidth={2.8} />Search</button>
+      <button type="button" className={`phone-search-pill${paging ? " is-paging" : ""}`} onClick={onSearch} aria-label="Search">
+        <span className="phone-search-pill-label"><Search size={12} strokeWidth={2.8} />Search</span>
+        <span className="phone-page-dots" aria-hidden="true">
+          {pages.map((_, index) => <i key={index} className={index === page ? "is-current" : undefined} />)}
+        </span>
+      </button>
       <nav className="phone-dock" aria-label="Dock">
         {apps(DOCK).map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} showLabel={false} />)}
       </nav>
@@ -176,9 +267,28 @@ export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpe
   );
 }
 
+// ─── Dynamic Island alerts ───────────────────────────────────────────────────
+/** The Dynamic Island growing to show a short message, as iOS does for Silent Mode, then shrinking back. */
+export function PhoneIslandAlert({ icon, text, onDone }: { icon: ReactNode; text: string; onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const doneRef = useRef(onDone);
+  useEffect(() => { doneRef.current = onDone; });
+  useEffect(() => {
+    const timers = [window.setTimeout(() => setLeaving(true), 2600), window.setTimeout(() => doneRef.current(), 2950)];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+  return (
+    <div className={`phone-island-alert${leaving ? " is-leaving" : ""}`} role="status">
+      <span className="phone-island-alert-icon" aria-hidden="true">{icon}</span>
+      <span>{text}</span>
+    </div>
+  );
+}
+
 // ─── Spotlight ───────────────────────────────────────────────────────────────
 export function PhoneSearch({ onClose, onOpen }: { onClose: () => void; onOpen: (id: AppId) => void }) {
   const [query, setQuery] = useState("");
+  usePhoneBack(true, onClose, BACK_LEVEL.overlay);
   const text = query.trim().toLowerCase();
   const results = text
     ? LAUNCHABLE_APPS.filter((app) => `${labelFor(app)} ${app.name}`.toLowerCase().includes(text))
@@ -211,58 +321,75 @@ export function PhoneSearch({ onClose, onOpen }: { onClose: () => void; onOpen: 
 }
 
 // ─── Lock Screen ─────────────────────────────────────────────────────────────
-/** Swipe up (or tap) to unlock. The screen follows the finger and slides away over the Home Screen. */
-export function PhoneLockScreen({ onReveal, onUnlock }: { onReveal: () => void; onUnlock: (appId?: AppId) => void }) {
-  const now = useClock();
-  const [torch, setTorch] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * A screen you push up and away, like the Lock Screen and Notification Center: it follows the finger
+ * (through --lift, which its CSS turns into a transform) and `onLift` runs once it's pushed far enough.
+ * A tap on an empty spot runs `onTap`. Drags that start on a control (a button, link, field or slider, or
+ * the home indicator, which has a swipe of its own) are left to it.
+ */
+export function useLiftGesture(onLift: () => void, onTap?: () => void, enabled = true) {
   const drag = useRef<{ y: number; id: number } | null>(null);
-
-  const unlock = (appId?: AppId) => {
-    if (leaving) return;
-    onReveal();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { onUnlock(appId); return; }
-    setLeaving(true);
-    window.setTimeout(() => onUnlock(appId), 420);
-  };
-
-  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (leaving || (event.target as HTMLElement).closest("button")) return;
-    drag.current = { y: event.clientY, id: event.pointerId };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.dataset.dragging = "";
-  };
-  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    const start = drag.current;
-    if (start?.id === event.pointerId) event.currentTarget.style.setProperty("--lift", `${Math.max(0, start.y - event.clientY)}px`);
-  };
-  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
+  const end = (event: PointerEvent<HTMLElement>, act: boolean) => {
     const start = drag.current;
     drag.current = null;
     const element = event.currentTarget;
     delete element.dataset.dragging;
     element.style.removeProperty("--lift");
-    if (start?.id !== event.pointerId) return;
-    // A swipe up unlocks, as on an iPhone. So does a tap, since that's all a mouse does easily.
+    if (!act || start?.id !== event.pointerId) return;
     const lift = start.y - event.clientY;
-    if (lift > 60 || Math.abs(lift) < 8) unlock();
+    if (lift > 60) onLift();
+    else if (Math.abs(lift) < 8) onTap?.();
   };
+  return {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (!enabled || event.button !== 0 || (event.target as HTMLElement).closest("button, a, input, [role='slider'], .phone-home-zone")) return;
+      drag.current = { y: event.clientY, id: event.pointerId };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.dataset.dragging = "";
+    },
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
+      const start = drag.current;
+      if (start?.id === event.pointerId) event.currentTarget.style.setProperty("--lift", `${Math.max(0, start.y - event.clientY)}px`);
+    },
+    onPointerUp: (event: PointerEvent<HTMLElement>) => end(event, true),
+    // A scroll that takes over the touch (in Notification Center's list) cancels the drag.
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => end(event, false),
+  };
+}
+
+/** The date over the big clock, on the Lock Screen and in Notification Center. */
+export function LockClock() {
+  const now = useClock();
+  return (
+    <div className="phone-lock-clock">
+      <p>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+      <time>{shortTime(now)}</time>
+    </div>
+  );
+}
+
+/** Swipe up (or tap) to unlock. The screen follows the finger and slides away over the Home Screen. */
+export function PhoneLockScreen({ onReveal, onUnlock }: { onReveal: () => void; onUnlock: (appId?: AppId) => void }) {
+  const [torch, setTorch] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  const unlock = (appId?: AppId) => {
+    if (leaving) return;
+    onReveal();
+    if (reducedMotion()) { onUnlock(appId); return; }
+    setLeaving(true);
+    window.setTimeout(() => onUnlock(appId), 420);
+  };
+  // A swipe up unlocks, as on an iPhone. So does a tap, since that's all a mouse does easily.
+  const gesture = useLiftGesture(() => unlock(), () => unlock(), !leaving);
 
   return (
-    <section
-      className={`phone-lock${leaving ? " is-leaving" : ""}`}
-      aria-label="Lock Screen"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-    >
+    <section className={`phone-lock${leaving ? " is-leaving" : ""}`} aria-label="Lock Screen" {...gesture}>
       <PhoneStatusBar tone="light" showTime={false} />
       <Lock className="phone-lock-padlock" size={15} strokeWidth={2.6} aria-hidden="true" />
-      <div className="phone-lock-clock">
-        <p>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-        <time>{shortTime(now)}</time>
-      </div>
+      <LockClock />
       <div className="phone-lock-controls">
         <button type="button" className={torch ? "is-on" : undefined} aria-label="Flashlight" aria-pressed={torch} onClick={() => setTorch((on) => !on)}>
           <Flashlight size={21} strokeWidth={2} />
@@ -276,8 +403,11 @@ export function PhoneLockScreen({ onReveal, onUnlock }: { onReveal: () => void; 
 }
 
 // ─── Home indicator ──────────────────────────────────────────────────────────
-/** The bar along the bottom of an open app: swipe up from it, or click it, to go back to the Home Screen. */
-export function HomeIndicator({ tone, onHome }: { tone: PhoneTone; onHome: () => void }) {
+/** The bar along the bottom of an open app: swipe up from it, or click it, to go back to the Home Screen
+ *  (or, in Notification Center, to put it away). */
+export function HomeIndicator({ tone, onHome, label = "Go to Home Screen", hint = "Swipe up to go Home" }: {
+  tone: PhoneTone; onHome: () => void; label?: string; hint?: string;
+}) {
   const start = useRef<{ y: number; id: number; onBar: boolean } | null>(null);
   return (
     <div
@@ -298,7 +428,7 @@ export function HomeIndicator({ tone, onHome }: { tone: PhoneTone; onHome: () =>
       }}
       onPointerCancel={() => { start.current = null; }}
     >
-      <button type="button" className="phone-home-indicator" onClick={onHome} aria-label="Go to Home Screen" title="Swipe up to go Home" />
+      <button type="button" className="phone-home-indicator" onClick={onHome} aria-label={label} title={hint} />
     </div>
   );
 }
