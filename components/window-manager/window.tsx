@@ -15,6 +15,7 @@ import { useGSAP } from "@gsap/react";
 import { DOCK_RESERVED_HEIGHT, MENU_BAR_HEIGHT, WINDOW_Z_BASE, type AppDefinition, type AppId } from "@/constants/apps";
 import { clampGeometry, useWindowManager, type Geometry, type WindowState } from "@/components/window-manager/store";
 import { HomeIndicator, type PhoneTone } from "@/components/phone";
+import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 
 gsap.registerPlugin(useGSAP);
 
@@ -415,6 +416,9 @@ export function MobileWindow({ app, tone, onClose, onOpenApp, children }: {
       .to(element, { ...(pose ?? { scale: 0.88 }), duration: 0.42, ease: "expo.out" }, 0)
       .to(element, { opacity: 0, duration: 0.2, ease: "power1.in" }, pose ? 0.16 : 0);
   };
+  // Back (Android's back gesture, or the browser's back swipe) goes home too, once the app's own pages are
+  // closed. An app on its way home has no more Back to take.
+  usePhoneBack(!leaving, goHome, BACK_LEVEL.app);
 
   const context: WindowContextValue = {
     id: `mobile-${app.id}`,

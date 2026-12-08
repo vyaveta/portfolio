@@ -1597,16 +1597,10 @@ body,
 .nc-widgets .battery-warning { position: absolute; top: 14px; right: 14px; margin: 0; }
 .nc-widgets .battery-widget { position: relative; }
 
-/* Phones: pull down from the top across the full width. */
+/* Phones show these widgets on the Home Screen (components/phone.tsx); Notification Center there is iOS's. */
 @media (max-width: 700px) {
-  .nc-backdrop { inset: 0; background: rgba(0, 0, 0, 0.25); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-  .nc-column { top: max(4px, env(safe-area-inset-top)); left: 2px; right: 2px; width: auto; animation-name: nc-drop-in; }
-  .nc-backdrop.is-leaving .nc-column { animation-name: nc-drop-out; }
   .nc-widgets .clock-widget svg { width: 74px; height: 74px; }
 }
-
-@keyframes nc-drop-in { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes nc-drop-out { to { transform: translateY(-40px); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .nc-column,
@@ -2981,29 +2975,6 @@ body,
   place-items: center;
   color: rgba(0, 0, 0, 0.55);
   pointer-events: none;
-}
-
-/* Phone: the same panel as a sheet over a dimmed screen. */
-.cc-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 85;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 52px 12px 0;
-  background: rgba(0, 0, 0, 0.18);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  animation: os-fade-in 0.2s ease both;
-}
-
-.control-center.is-sheet {
-  position: relative;
-  top: auto;
-  right: auto;
-  width: min(360px, calc(100vw - 24px));
-  transform-origin: top center;
 }
 
 @media (pointer: coarse) {

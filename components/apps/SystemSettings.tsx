@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { useWindowManager } from "@/components/window-manager/store";
+import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import {
   ACCENT_COLORS,
   DEFAULT_SETTINGS,
@@ -455,6 +456,8 @@ export default function SystemSettings() {
   const [mobileShowsPanel, setMobileShowsPanel] = useState(false);
   // Phones: the large "Settings" title folds into the bar once the list scrolls past it, as on iOS.
   const [listScrolled, setListScrolled] = useState(false);
+  const backToList = () => { setListScrolled(false); setMobileShowsPanel(false); };
+  usePhoneBack(mobile && mobileShowsPanel, backToList, BACK_LEVEL.page);
 
   const current = panelInfo(settingsPanel);
   const Panel = PANEL_COMPONENTS[current.id];
@@ -512,7 +515,7 @@ export default function SystemSettings() {
           </div>
         )}
         {mobile && showContent && (
-          <button type="button" className="settings-mobile-back" onClick={() => { setListScrolled(false); setMobileShowsPanel(false); }} aria-label="Back to Settings">
+          <button type="button" className="settings-mobile-back" onClick={backToList} aria-label="Back to Settings">
             <ChevronLeft size={24} strokeWidth={2.2} />
           </button>
         )}

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, LayoutGrid, List, Search } from "lucide-react";
 import { PullDownButton, type PopUpItem } from "@/components/popup-button";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
+import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -297,6 +298,8 @@ export default function FinderWindow() {
     setHistory((current) => ({ back: [...current.back, pathStack], forward: current.forward.slice(1) }));
     goTo(next);
   };
+  // Phones: Back goes back a folder at a time, then leaves the app.
+  usePhoneBack(mobile ? history.back.length : 0, goBack, BACK_LEVEL.page);
 
   const openItem = (item: FileItem) => { if (item.kind === "folder") visit([...pathStack, item.id]); };
   const sidebarClick = (item: SidebarItem) => visit(item.parent === "home" ? ["home", item.id] : ["home"]);

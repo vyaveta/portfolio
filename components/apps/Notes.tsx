@@ -16,6 +16,7 @@ import {
   type LucideProps,
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
+import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 type FolderId = "all" | "portfolio" | "personal" | "deleted";
@@ -118,6 +119,8 @@ export default function Notes() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
   const [mobileView, setMobileView] = useState<"folders" | "list" | "editor">("list");
+  // Phones: Back does what the back button at the top left does (note → list → folders), then leaves.
+  usePhoneBack(mobile ? { folders: 0, list: 1, editor: 2 }[mobileView] : 0, () => setMobileView((view) => (view === "editor" ? "list" : "folders")), BACK_LEVEL.page);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
