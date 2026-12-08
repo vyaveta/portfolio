@@ -12,8 +12,9 @@ import {
 } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { DOCK_RESERVED_HEIGHT, MENU_BAR_HEIGHT, WINDOW_Z_BASE, type AppDefinition } from "@/constants/apps";
+import { DOCK_RESERVED_HEIGHT, MENU_BAR_HEIGHT, WINDOW_Z_BASE, type AppDefinition, type AppId } from "@/constants/apps";
 import { clampGeometry, useWindowManager, type Geometry, type WindowState } from "@/components/window-manager/store";
+import { HomeIndicator, type PhoneTone } from "@/components/phone";
 
 gsap.registerPlugin(useGSAP);
 
@@ -33,6 +34,9 @@ type WindowContextValue = {
   minimized: boolean;
   /** Rendered full screen on a phone, without traffic lights. */
   mobile: boolean;
+  /** Phones only: replace this app with another, as iOS does when one app opens another. On the desktop apps
+   *  open windows through the window manager instead. */
+  switchToApp?: (appId: AppId) => void;
   close: () => void;
   minimize: () => void;
   toggleMaximize: () => void;
@@ -81,10 +85,11 @@ type WindowTitlebarProps = {
 };
 
 export function WindowTitlebar({ title, className = "", style, children }: WindowTitlebarProps) {
-  const { app, titlebarHandlers, mobile, close } = useWindow();
+  const { app, titlebarHandlers, mobile } = useWindow();
   return (
     <header className={`app-window-titlebar ${className}`} style={style} {...(titlebarHandlers ?? {})}>
-      {mobile ? <button className="app-window-back" onClick={close}>‹ Home</button> : <TrafficLights />}
+      {/* On a phone the home indicator at the bottom leads back home, so the bar is just the title. */}
+      {!mobile && <TrafficLights />}
       {children ?? <strong>{title ?? app.name}</strong>}
       {!children && <span className="app-window-spacer" />}
     </header>
@@ -357,8 +362,60 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
   );
 }
 
-// ─── Phone: full-screen app sheet ────────────────────────────────────────────
-export function MobileWindow({ app, onClose, children }: { app: AppDefinition; onClose: () => void; children: ReactNode }) {
+// ─── Phone: full-screen app ──────────────────────────────────────────────────
+/** The transform that shrinks this full-screen app onto its Home Screen icon, or null if there's no icon. */
+function iconPose(appId: string, element: HTMLElement) {
+  const icon = document.querySelector<HTMLElement>(`.phone-home [data-phone-app="${appId}"] .phone-icon-tile`);
+  const box = icon?.getBoundingClientRect();
+  if (!box?.width) return null;
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const scale = box.width / width;
+  // The scale is uniform, so the app keeps its proportions; the clip trims the tall shrunken screen to
+  // the icon's rounded square.
+  const trim = Math.max(0, (height - box.height / scale) / 2);
+  return {
+    x: box.left + box.width / 2 - width / 2,
+    y: box.top + box.height / 2 - height / 2,
+    scale,
+    clipPath: `inset(${trim}px 0px ${trim}px 0px round ${(box.width * 0.225) / scale}px)`,
+  };
+}
+
+/** An app on a phone: full screen, growing out of its Home Screen icon and shrinking back into it, like
+ *  iOS. The home indicator along the bottom closes it. */
+export function MobileWindow({ app, tone, onClose, onOpenApp, children }: {
+  app: AppDefinition; tone: PhoneTone; onClose: () => void; onOpenApp: (appId: AppId) => void; children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const leavingRef = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+
+  useGSAP(() => {
+    const element = ref.current;
+    // Hidden tabs pause animation frames: open straight away there rather than stay shrunk on the icon.
+    if (!element || reducedMotion() || document.hidden) return;
+    const pose = iconPose(app.id, element);
+    if (!pose) {
+      gsap.fromTo(element, { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out", clearProps: "transform,opacity" });
+      return;
+    }
+    gsap.fromTo(element, pose, { x: 0, y: 0, scale: 1, clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.52, ease: "expo.out", clearProps: "transform,clipPath" });
+    gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.16, ease: "power1.out", clearProps: "opacity" });
+  }, { scope: ref });
+
+  const goHome = () => {
+    const element = ref.current;
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    if (!element || reducedMotion() || document.hidden) { onClose(); return; }
+    const pose = iconPose(app.id, element);
+    gsap.timeline({ onComplete: onClose })
+      .to(element, { ...(pose ?? { scale: 0.88 }), duration: 0.42, ease: "expo.out" }, 0)
+      .to(element, { opacity: 0, duration: 0.2, ease: "power1.in" }, pose ? 0.16 : 0);
+  };
+
   const context: WindowContextValue = {
     id: `mobile-${app.id}`,
     app,
@@ -366,16 +423,19 @@ export function MobileWindow({ app, onClose, children }: { app: AppDefinition; o
     maximized: true,
     minimized: false,
     mobile: true,
-    close: onClose,
-    minimize: onClose,
+    switchToApp: onOpenApp,
+    close: goHome,
+    minimize: goHome,
     toggleMaximize: () => {},
     titlebarHandlers: null,
   };
   return (
     <WindowContext.Provider value={context}>
-      <section className={`app-window is-mobile is-focused ${app.windowClassName ?? ""}`} aria-label={`${app.name} app`}>
+      <section ref={ref} className={`app-window is-mobile is-focused ${app.windowClassName ?? ""}`} aria-label={`${app.name} app`}>
         {children}
       </section>
+      {/* Drawn by the "system", not the app: it stays put while the app zooms, and goes as soon as you head home. */}
+      {!leaving && <HomeIndicator tone={tone} onHome={goHome} />}
     </WindowContext.Provider>
   );
 }

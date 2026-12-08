@@ -1,7 +1,6 @@
 "use client";
 
-import { createElement, useCallback, useEffect, useState, type TouchEvent } from "react";
-import { BatteryFull, Wifi } from "lucide-react";
+import { createElement, useCallback, useEffect, useState } from "react";
 import Dock from "@/components/dock";
 import AboutThisMacModal from "@/components/about-this-mac-modal";
 import DesktopIcons from "@/components/desktop-icons";
@@ -24,13 +23,12 @@ import ContextMenu from "@/components/menus/ContextMenu";
 import { WindowManagerProvider, useWindowManager } from "@/components/window-manager/store";
 import WindowLayer, { getAppComponent } from "@/components/window-manager/window-layer";
 import { MobileWindow } from "@/components/window-manager/window";
+import { PhoneHome, PhoneLockScreen, PhoneSearch, PhoneStatusBar, phoneTone } from "@/components/phone";
 import { getSettings, getWallpaper, updateSettings, useIsDark, useSettings } from "@/lib/settings";
 import { DESKTOP_APPS, LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
 type Screen = "boot" | "login" | "desktop";
 type PowerAction = "sleep" | "restart" | "shutdown";
-
-const MOBILE_DOCK: AppId[] = ["finder", "safari", "spotify", "contact"];
 
 /** Notification shown when an app opens. */
 const LAUNCH_MESSAGES: Partial<Record<AppId, string>> = {
@@ -51,21 +49,27 @@ function BootScreen({
   progress,
   wakeOnly,
   shutdown,
+  phone,
   onStart,
 }: {
   busy: boolean;
   progress: number;
   wakeOnly: boolean;
   shutdown: boolean;
+  /** On a phone the prompt says Tap and iPhone; the laptop view keeps its own wording. */
+  phone: boolean;
   onStart: () => void;
 }) {
+  const device = phone ? "iPhone" : "Mac";
   return (
-    <button className="os-boot-screen" onClick={onStart} disabled={busy} aria-label={shutdown ? "Power on this Mac" : wakeOnly ? "Wake this Mac" : "Start this Mac"}>
+    <button className="os-boot-screen" onClick={onStart} disabled={busy} aria-label={shutdown ? `Power on this ${device}` : wakeOnly ? `Wake this ${device}` : `Start this ${device}`}>
       <div className="icon-[fa6-brands--apple] text-white -mt-4 size-20 sm:size-24" />
       {busy ? (
         <div className="os-boot-progress" aria-label={`Starting up ${Math.round(progress)} percent`}>
           <span style={{ width: `${progress}%` }} />
         </div>
+      ) : phone ? (
+        <span className="os-boot-prompt">Tap to {wakeOnly ? "wake" : "turn on"}</span>
       ) : shutdown ? (
         <span className="os-boot-prompt">Your Mac is shut down · Click to power on</span>
       ) : (
@@ -122,51 +126,6 @@ function ControlCenterSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-function MobileHome({ openApp, openControl, openNotifications }: {
-  openApp: (app: AppDefinition) => void;
-  openControl: () => void;
-  openNotifications: () => void;
-}) {
-  const now = useClock();
-  const touchStart = (event: TouchEvent<HTMLElement>) => {
-    const touch = event.touches[0];
-    if (touch.clientY < 60) {
-      event.currentTarget.dataset.startY = String(touch.clientY);
-      event.currentTarget.dataset.startX = String(touch.clientX);
-    }
-  };
-  const touchEnd = (event: TouchEvent<HTMLElement>) => {
-    const startY = Number(event.currentTarget.dataset.startY);
-    const startX = Number(event.currentTarget.dataset.startX);
-    const endY = event.changedTouches[0]?.clientY ?? startY;
-    if (startY < 60 && endY - startY > 35) {
-      if (startX < window.innerWidth / 2) openNotifications();
-      else openControl();
-    }
-    delete event.currentTarget.dataset.startY;
-    delete event.currentTarget.dataset.startX;
-  };
-  const dockApps = MOBILE_DOCK.map(getApp).filter((app): app is AppDefinition => Boolean(app));
-  return (
-    <section className="os-mobile-home" onTouchStart={touchStart} onTouchEnd={touchEnd}>
-      <header className="os-mobile-status">
-        <button onClick={openNotifications}>{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</button>
-        <button onClick={openControl} aria-label="Open Control Center"><Wifi size={14} /><BatteryFull size={17} /></button>
-      </header>
-      <div className="os-mobile-date"><strong>{now.toLocaleDateString(undefined, { weekday: "long" })}</strong><span>{now.toLocaleDateString(undefined, { month: "long", day: "numeric" })}</span></div>
-      <div className="os-mobile-grid">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {LAUNCHABLE_APPS.map((app) => <button key={app.id} onClick={() => openApp(app)}><img src={app.icon} alt="" /><span>{app.desktopLabel ?? app.name}</span></button>)}
-      </div>
-      <div className="os-mobile-dock">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {dockApps.map((app) => <button key={app.id} onClick={() => openApp(app)} aria-label={app.name}><img src={app.icon} alt="" /></button>)}
-      </div>
-      <div className="os-mobile-home-indicator" />
-    </section>
-  );
-}
-
 /** Applies appearance, accent, wallpaper and Dock size from System Settings to the whole page. */
 function SettingsEffects() {
   const { accent, wallpaper, dockSize } = useSettings();
@@ -215,6 +174,7 @@ function Os() {
     ...current,
   ]);
   const settings = useSettings();
+  const dark = useIsDark();
   const { brightness, focusMode, nightShift } = settings;
   const setBrightness = (value: number) => updateSettings({ brightness: value });
 
@@ -385,12 +345,15 @@ function Os() {
           <ClockService onRing={onRing} />
           {isMobile ? (
             <>
-              {!mobileApp && <MobileHome openApp={(app) => launch(app.id)} openControl={() => setPanel("control")} openNotifications={() => setPanel("notifications")} />}
+              {/* The Home Screen stays underneath an open app, so the app can shrink back onto its icon. */}
+              <PhoneHome hidden={Boolean(mobileApp)} onOpen={(id) => launch(id)} onSearch={() => setSpotlight(true)} />
               {mobileApp && (
-                <MobileWindow app={mobileApp} onClose={() => setMobileApp(null)}>
+                <MobileWindow key={mobileApp.id} app={mobileApp} tone={phoneTone(mobileApp.id, dark)} onClose={() => setMobileApp(null)} onOpenApp={(id) => launch(id)}>
                   {createElement(getAppComponent(mobileApp.id))}
                 </MobileWindow>
               )}
+              <PhoneStatusBar tone={phoneTone(mobileApp?.id ?? null, dark)} onNotifications={() => setPanel("notifications")} onControl={() => setPanel("control")} />
+              {spotlight && <PhoneSearch onClose={() => setSpotlight(false)} onOpen={(id) => launch(id)} />}
               {panel === "control" && <ControlCenterSheet onClose={() => setPanel(null)} />}
               {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}
             </>
@@ -418,8 +381,10 @@ function Os() {
           )}
         </div>
       )}
-      {screen === "boot" && <BootScreen busy={bootBusy} progress={bootProgress} wakeOnly={wakeOnly} shutdown={shutdown} onStart={beginBoot} />}
-      {screen === "login" && <LoginScreen onLogin={login} onPower={power} />}
+      {screen === "boot" && <BootScreen busy={bootBusy} progress={bootProgress} wakeOnly={wakeOnly} shutdown={shutdown} phone={isMobile} onStart={beginBoot} />}
+      {screen === "login" && !isMobile && <LoginScreen onLogin={login} onPower={power} />}
+      {/* The phone's Lock Screen slides up over the Home Screen, which starts rendering as it begins to move. */}
+      {screen === "login" && isMobile && <PhoneLockScreen onReveal={() => setHasSession(true)} onUnlock={(appId) => { login(); if (appId) launch(appId); }} />}
     </>
   );
 }

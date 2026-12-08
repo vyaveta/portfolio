@@ -3,6 +3,7 @@ import { Georama, Inter } from "next/font/google";
 import "./globals.css";
 import "./macosstyle.css";
 import "./windows.css";
+import "./phone.css";
 
 // SF Pro only exists on Apple devices; Inter is the closest open fallback everywhere else.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });

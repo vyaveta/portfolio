@@ -1,0 +1,763 @@
+/*
+ * The phone layout, dressed as an iPhone (iOS 26 / Liquid Glass): status bar and Dynamic Island, Lock
+ * Screen, Home Screen, Spotlight, the home indicator, and full-screen apps (components/phone.tsx).
+ *
+ * Phone only. The phone-* classes are rendered only on phone-sized screens, and the app rules are scoped
+ * to .is-mobile windows, so nothing here reaches the laptop view. Unlayered and loaded after windows.css.
+ */
+
+:root {
+  --phone-status-h: 54px;
+  --phone-home-h: 30px;
+  --phone-icon: min(60px, 16vw);
+  --phone-gutter: clamp(18px, 7.2vw, 30px);
+  --phone-glass: rgba(255, 255, 255, 0.17);
+  --phone-glass-edge: rgba(255, 255, 255, 0.34);
+  --phone-app-bg: #fff;
+}
+
+:root[data-theme="dark"] { --phone-app-bg: #000; }
+
+@keyframes phone-fade-in { from { opacity: 0; } }
+
+/* ─── Status bar ─────────────────────────────────────────────────────────── */
+.phone-status {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 45;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--phone-status-h);
+  padding: 0 10px;
+  color: #fff;
+  pointer-events: none;
+  transition: color 0.25s ease;
+}
+
+.phone-status.is-dark { color: #000; }
+
+/* The two "ears" beside the Dynamic Island: time on the left, signal, Wi-Fi and battery on the right. */
+.phone-status-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.phone-status-side { pointer-events: auto; }
+.phone-status-side:focus { outline: none; }
+.phone-status-side:focus-visible { outline: 2px solid currentColor; outline-offset: -9px; border-radius: 16px; }
+
+.phone-island {
+  width: 122px;
+  height: 35px;
+  border-radius: 20px;
+  background: #000;
+}
+
+.phone-signal { width: 17px; height: 11px; }
+.phone-wifi { width: 16px; height: 12px; }
+.phone-battery { width: 26px; height: 13px; }
+
+/* ─── App icons ──────────────────────────────────────────────────────────── */
+.phone-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: var(--phone-icon);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-app:focus { outline: none; }
+.phone-app:focus-visible .phone-icon-tile { outline: 3px solid rgba(255, 255, 255, 0.9); outline-offset: 2px; }
+
+.phone-icon-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--phone-icon);
+  height: var(--phone-icon);
+  overflow: hidden;
+  border-radius: 22.5%;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  transition: filter 0.15s ease;
+}
+
+/* The artwork fills the tile edge to edge, as iOS icons do (see TILES in components/phone.tsx). */
+.phone-icon-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(var(--icon-scale, 1.26));
+  pointer-events: none;
+}
+
+.phone-icon-glyph {
+  width: 54%;
+  height: 54%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* Liquid Glass: a thin bright rim around every icon. */
+.phone-icon-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  pointer-events: none;
+}
+
+/* Pressed icons darken, like iOS. */
+.phone-app:active .phone-icon-tile { filter: brightness(0.7); }
+
+.phone-app-label {
+  max-width: calc(var(--phone-icon) + 18px);
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+  letter-spacing: -0.1px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* ─── Home Screen ────────────────────────────────────────────────────────── */
+.phone-home {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: var(--phone-status-h) 0 10px;
+  overflow: hidden;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.phone-home-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 10px var(--phone-gutter) 0;
+}
+
+/* Two small widgets side by side, each spanning two columns of icons and a little beyond, like iOS. */
+.nc-widgets.phone-widgets {
+  margin: 0 -4px;
+  column-gap: calc((100% - 8px - 4 * var(--phone-icon)) / 3 - 8px);
+}
+
+.phone-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.nc-widgets.phone-widgets .widget-card { border-radius: 22px; text-shadow: none; }
+
+/* The month grid is six weeks tall: tighter than in Notification Center so all of it fits the square. */
+.nc-widgets.phone-widgets .calendar-widget { padding: 11px 10px; }
+.nc-widgets.phone-widgets .calendar-month { margin-bottom: 3px; font-size: 10px; line-height: 13px; }
+.nc-widgets.phone-widgets .calendar-weekdays { margin-bottom: 2px; font-size: 8.5px; line-height: 12px; }
+.nc-widgets.phone-widgets .calendar-days { row-gap: 1px; }
+.nc-widgets.phone-widgets .calendar-days span { width: 16px; height: 16px; font-size: 9.5px; }
+
+.phone-grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--phone-icon));
+  justify-content: space-between;
+  row-gap: 18px;
+}
+
+/* Spotlight's pill above the Dock (iOS 18 and later). */
+.phone-search-pill {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--phone-glass);
+  box-shadow: inset 0 0 0 0.5px var(--phone-glass-edge);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.phone-dock {
+  display: grid;
+  grid-template-columns: repeat(4, var(--phone-icon));
+  justify-content: space-between;
+  margin: 0 10px;
+  padding: 14px calc(var(--phone-gutter) - 10px);
+  border-radius: 36px;
+  background: var(--phone-glass);
+  box-shadow:
+    inset 0 0 0 0.5px var(--phone-glass-edge),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 10px 30px rgba(0, 0, 0, 0.12);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+
+/* Short phones: the apps come first. */
+@media (max-height: 700px) {
+  .nc-widgets.phone-widgets { display: none; }
+}
+
+/* ─── Spotlight ──────────────────────────────────────────────────────────── */
+.phone-search {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--phone-status-h) + 6px) var(--phone-gutter) 20px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.3);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  backdrop-filter: blur(30px) saturate(1.5);
+  animation: phone-fade-in 0.2s ease both;
+}
+
+.phone-search-bar { display: flex; align-items: center; gap: 14px; }
+
+.phone-search-bar label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.phone-search-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.phone-search-bar input::placeholder { color: rgba(255, 255, 255, 0.65); }
+
+.phone-search-bar button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.phone-search h2 { margin: 24px 2px 12px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.72); }
+
+.phone-search-grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--phone-icon));
+  justify-content: space-between;
+  row-gap: 18px;
+}
+
+.phone-search-empty { margin-top: 40px; text-align: center; font-size: 15px; color: rgba(255, 255, 255, 0.72); }
+
+/* ─── Lock Screen ────────────────────────────────────────────────────────── */
+.phone-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 290;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: var(--wallpaper) center / cover no-repeat, #000;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* Follows the finger while you swipe up, then slides away (or springs back). */
+  transform: translateY(calc(-1 * var(--lift, 0px)));
+  transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.phone-lock[data-dragging] { transition: none; }
+.phone-lock.is-leaving { transform: translateY(-100%); }
+
+/* Keeps the clock readable over bright wallpapers. */
+.phone-lock::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 45%;
+  background: linear-gradient(rgba(0, 0, 0, 0.22), transparent);
+  pointer-events: none;
+}
+
+.phone-lock-padlock { position: relative; margin-top: calc(var(--phone-status-h) + 4px); opacity: 0.9; }
+
+.phone-lock-clock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 6px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+}
+
+.phone-lock-clock p { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.2px; opacity: 0.92; }
+
+.phone-lock-clock time {
+  font-size: clamp(78px, 25vw, 104px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.phone-lock-controls {
+  position: absolute;
+  right: 0;
+  bottom: 46px;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 46px;
+}
+
+.phone-lock-controls button {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  color: #fff;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.phone-lock-controls button:active { transform: scale(1.12); }
+.phone-lock-controls button.is-on { background: #fff; color: #000; }
+
+.phone-lock-hint {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.82);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  translate: -50% 0;
+}
+
+.phone-lock .phone-home-indicator { position: absolute; bottom: 8px; left: 50%; translate: -50% 0; background: #fff; }
+
+/* ─── Home indicator ─────────────────────────────────────────────────────── */
+.phone-home-zone {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 46;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: var(--phone-home-h);
+  padding-bottom: 8px;
+  touch-action: none;
+  color: #000;
+}
+
+.phone-home-zone.is-light { color: #fff; }
+
+.phone-home-indicator {
+  position: relative;
+  display: block;
+  width: 134px;
+  height: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* A bigger target than the thin bar itself. */
+.phone-home-zone .phone-home-indicator::before { content: ""; position: absolute; inset: -14px -24px -8px; }
+.phone-home-zone .phone-home-indicator:focus { outline: none; }
+.phone-home-zone .phone-home-indicator:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+/* ─── Apps ───────────────────────────────────────────────────────────────── */
+/* Full screen and opaque, like iOS apps, with strips for the status bar and the home indicator. The
+   strips are transparent borders: the app's own background fills them, and toolbars positioned at the
+   top of the window still start below the status bar. */
+.app-window.is-mobile {
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--phone-status-h) 0 var(--phone-home-h);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Apps that don't paint a background of their own get iOS's system background. */
+:where(.app-window.is-mobile) { background-color: var(--phone-app-bg); }
+
+/* In Dark appearance desktop windows are tinted glass over a blur (windows.css). A phone app has no blur and
+   only the Home Screen behind it, so it gets the solid background instead; apps with their own dark
+   background (a more specific rule) keep it. */
+:root[data-theme="dark"] .is-mobile:where(.app-window) { background-color: var(--phone-app-bg); }
+
+/* The status bar strip takes the colour of the title bar beneath it (and the home strip that of the bottom
+   bar, where an app has one). Both strips are borders painted over the window's own background, so a
+   translucent title bar colour mixes there exactly as it does on the bar itself. */
+.app-window.is-mobile { border-top-color: rgba(255, 255, 255, 0.45); }
+:root[data-theme="dark"] .app-window.is-mobile { border-top-color: rgba(44, 44, 46, 0.7); }
+
+:root .app-window.is-mobile:is(.calculator-window, .contacts-window, .settings-window, .terminal-window, .spotify-window) { border-top-color: transparent; }
+:root .app-window.is-mobile.music-window { border-top-color: var(--music-sidebar); }
+:root .app-window.is-mobile.clock-window { border-top-color: var(--clock-bar); border-bottom-color: var(--clock-bar); }
+:root .app-window.is-mobile.notes-window { border-top-color: var(--notes-list-bg); border-bottom-color: var(--notes-list-bg); }
+
+/* Calculator: solid black and no title bar, as on iPhone. */
+.app-window.is-mobile.calculator-window { background: #000; }
+.is-mobile .calculator-titlebar { display: none; }
+
+/* Skills (Terminal) and Spotify: dark from top to bottom, like their iPhone apps. */
+.app-window.is-mobile:is(.terminal-window, .spotify-window) { background: #1a1a2e; }
+:root .app-window.is-mobile:is(.terminal-window, .spotify-window) > .app-window-titlebar { background: transparent; border-bottom-color: rgba(255, 255, 255, 0.08); }
+:root .app-window.is-mobile:is(.terminal-window, .spotify-window) > .app-window-titlebar > strong { color: rgba(255, 255, 255, 0.86); }
+
+/* ─── Settings ───────────────────────────────────────────────────────────── */
+/* iOS Settings: a large title over grouped, rounded cards, and panes that open full screen under a bar with
+   a glass back button. The --settings-* colours used by the shared rules in windows.css take iOS values. */
+.app-window.is-mobile.settings-window {
+  --sidebar-width: 100%;
+  --ios-bg: #f2f2f7;
+  --ios-card: #fff;
+  --ios-pressed: #d1d1d6;
+  --ios-label: #000;
+  --ios-secondary: rgba(60, 60, 67, 0.6);
+  --ios-tertiary: rgba(60, 60, 67, 0.3);
+  --ios-separator: rgba(60, 60, 67, 0.29);
+  --ios-fill: rgba(118, 118, 128, 0.12);
+  --ios-switch-off: rgba(120, 120, 128, 0.16);
+  --ios-green: #34c759;
+  --ios-glass-button: #fff;
+  --ios-radius: 24px;
+  --settings-bg: var(--ios-bg);
+  --settings-card: var(--ios-card);
+  --settings-text: var(--ios-label);
+  --settings-muted: var(--ios-secondary);
+  --settings-line: var(--ios-separator);
+  --settings-control: var(--ios-fill);
+  background-color: var(--ios-bg);
+  font-size: 17px;
+}
+
+:root[data-theme="dark"] .app-window.is-mobile.settings-window {
+  --ios-bg: #000;
+  --ios-card: #1c1c1e;
+  --ios-pressed: #3a3a3c;
+  --ios-label: #fff;
+  --ios-secondary: rgba(235, 235, 245, 0.6);
+  --ios-tertiary: rgba(235, 235, 245, 0.3);
+  --ios-separator: rgba(84, 84, 88, 0.65);
+  --ios-fill: rgba(118, 118, 128, 0.24);
+  --ios-switch-off: rgba(120, 120, 128, 0.32);
+  --ios-green: #30d158;
+  --ios-glass-button: #2c2c2e;
+}
+
+/* The bar: a title in the middle (on the list, only once the large title has scrolled away). */
+.app-window.is-mobile .settings-titlebar {
+  position: relative;
+  justify-content: center;
+  height: 44px;
+  padding: 0 64px;
+  background: var(--ios-bg);
+}
+
+.app-window.is-mobile .settings-titlebar::before { display: none; }
+
+.settings-mobile-title {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.settings-mobile-title.is-shown { opacity: 1; }
+
+/* Back: a round glass button with a chevron (iOS 26). */
+.app-window.is-mobile .settings-mobile-back {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0 2px 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ios-glass-button);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08), inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  color: var(--ios-label);
+  translate: 0 -50%;
+  transition: scale 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme="dark"] .app-window.is-mobile .settings-mobile-back { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }
+.app-window.is-mobile .settings-mobile-back:active { scale: 1.1; }
+
+/* The list. */
+.app-window.is-mobile .settings-sidebar,
+:root[data-theme="dark"] .app-window.is-mobile .settings-sidebar {
+  width: 100%;
+  margin: 0;
+  padding: 0 16px 36px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-mobile-heading {
+  margin: 2px 4px 12px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 41px;
+  letter-spacing: 0.37px;
+}
+
+.app-window.is-mobile .settings-search {
+  gap: 6px;
+  height: 38px;
+  margin: 0 0 22px;
+  padding: 0 12px;
+  background: var(--ios-fill);
+  box-shadow: none;
+  color: var(--ios-secondary);
+}
+
+.app-window.is-mobile .settings-search:focus-within { box-shadow: none; }
+.app-window.is-mobile .settings-search svg { width: 17px; height: 17px; }
+.app-window.is-mobile .settings-search input { font-size: 17px; }
+
+.app-window.is-mobile .settings-account {
+  gap: 14px;
+  min-height: 80px;
+  margin: 0 0 22px;
+  padding: 10px 14px;
+  border-radius: var(--ios-radius);
+  background: var(--ios-card);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-window.is-mobile .settings-account-avatar { width: 60px; height: 60px; font-size: 26px; }
+.app-window.is-mobile .settings-account strong { font-size: 21px; font-weight: 500; line-height: 26px; }
+.app-window.is-mobile .settings-account small { margin-top: 1px; font-size: 13px; line-height: 18px; }
+
+.app-window.is-mobile .settings-nav-group {
+  margin: 0 0 22px;
+  overflow: hidden;
+  border-radius: var(--ios-radius);
+  background: var(--ios-card);
+}
+
+.app-window.is-mobile .settings-nav-item {
+  position: relative;
+  gap: 14px;
+  height: 52px;
+  padding: 0 14px 0 16px;
+  border-radius: 0;
+  font-size: 17px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Separators start at the label and run to the card's edge. */
+.app-window.is-mobile .settings-nav-group li + li .settings-nav-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 60px;
+  border-top: 0.5px solid var(--ios-separator);
+}
+
+.app-window.is-mobile .settings-nav-item small { font-size: 17px; }
+
+.settings-chevron { flex-shrink: 0; margin: 0 -4px 0 auto; color: var(--ios-tertiary); }
+.app-window.is-mobile .settings-nav-item small + .settings-chevron { margin-left: 2px; }
+
+/* Touch has no hover; a row darkens while it's pressed. */
+.app-window.is-mobile :is(.settings-nav-item, .settings-account):hover { background: transparent; }
+.app-window.is-mobile .settings-account:hover { background: var(--ios-card); }
+.app-window.is-mobile :is(.settings-nav-item, .settings-account):active { background: var(--ios-pressed); }
+
+/* A pane. */
+.app-window.is-mobile .settings-content { padding: 6px 16px 36px; }
+
+.app-window.is-mobile .settings-panel-header { display: block; margin-bottom: 24px; padding: 0; }
+
+.settings-panel-header-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 20px 20px;
+  text-align: center;
+}
+
+.settings-panel-header-hero .settings-icon-tile { margin-bottom: 10px; }
+.app-window.is-mobile .settings-panel-header h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 28px; }
+.app-window.is-mobile .settings-panel-header p { margin: 6px 0 0; color: inherit; font-size: 15px; line-height: 20px; }
+
+.app-window.is-mobile .settings-section { margin-bottom: 24px; }
+
+.app-window.is-mobile .settings-section h3 {
+  margin: 0 16px 7px;
+  color: var(--ios-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.app-window.is-mobile .settings-card { border-radius: var(--ios-radius); box-shadow: none; }
+.app-window.is-mobile .settings-footnote { margin: 8px 16px 0; font-size: 13px; line-height: 18px; }
+
+.app-window.is-mobile .settings-row { gap: 12px; min-height: 52px; padding: 10px 16px; line-height: 22px; }
+
+.app-window.is-mobile .settings-row + .settings-row::before,
+.app-window.is-mobile .settings-panel-header-hero + .settings-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--ios-separator);
+}
+
+.app-window.is-mobile .settings-row-label { flex: 1 1 auto; }
+.app-window.is-mobile .settings-row-label small { margin-top: 2px; font-size: 15px; line-height: 20px; }
+.app-window.is-mobile .settings-row-control { flex-shrink: 0; max-width: 62%; font-size: 17px; }
+.app-window.is-mobile .settings-row kbd { font-size: 17px; }
+
+/* Switches: the iOS switch, green when on. */
+.app-window.is-mobile .settings-toggle { width: 51px; height: 31px; border-radius: 16px; background: var(--ios-switch-off); box-shadow: none; }
+
+.app-window.is-mobile .settings-toggle span,
+:root[data-theme="dark"] .app-window.is-mobile .settings-toggle span {
+  width: 27px;
+  height: 27px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06);
+}
+
+.app-window.is-mobile .settings-toggle.is-on { background: var(--ios-green); }
+.app-window.is-mobile .settings-toggle.is-on span { transform: translateX(20px); }
+
+/* Sliders and the colour swatches get a row of their own under their label. */
+.app-window.is-mobile .settings-row:has(> .settings-row-control > :is(.settings-slider, .settings-swatches)) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding-block: 12px 14px;
+}
+
+.app-window.is-mobile .settings-row-control:has(> :is(.settings-slider, .settings-swatches)) { max-width: none; }
+.app-window.is-mobile .settings-slider { flex: 1; width: auto; gap: 12px; }
+
+.app-window.is-mobile .settings-slider input::-webkit-slider-thumb,
+:root[data-theme="dark"] .app-window.is-mobile .settings-slider input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  background: #fff;
+  box-shadow: 0 0.5px 4px rgba(0, 0, 0, 0.12), 0 6px 13px rgba(0, 0, 0, 0.12);
+}
+
+.app-window.is-mobile .settings-slider input::-moz-range-thumb { width: 28px; height: 28px; }
+
+.app-window.is-mobile .settings-swatches { flex: 1; justify-content: space-between; }
+.app-window.is-mobile .settings-swatch { width: 28px; height: 28px; }
+.app-window.is-mobile .settings-swatch.is-selected::after { width: 9px; height: 9px; }
+
+.app-window.is-mobile .settings-button {
+  padding: 7px 16px;
+  background: var(--ios-fill);
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Appearance: phone-shaped previews. */
+.app-window.is-mobile .settings-appearance-options { gap: 26px; padding: 20px 12px 16px; }
+.app-window.is-mobile .settings-appearance-option { gap: 8px; font-size: 15px; }
+.app-window.is-mobile .settings-appearance-preview { width: 62px; height: 112px; border-radius: 13px; }
+.app-window.is-mobile .settings-appearance-preview i { top: 0; height: 9px; }
+.app-window.is-mobile .settings-appearance-preview b { top: 24px; right: 7px; bottom: 10px; left: 7px; border-radius: 6px; }
+
+.app-window.is-mobile .settings-wallpaper-current { padding: 14px 16px; }
+.app-window.is-mobile .settings-wallpaper-current img { width: 132px; height: 82px; }
+.app-window.is-mobile .settings-wallpaper-current strong { font-size: 17px; }
+.app-window.is-mobile .settings-wallpaper-current small { font-size: 15px; }
+.app-window.is-mobile .settings-wallpaper-grid { gap: 16px 14px; padding: 16px; }
+.app-window.is-mobile .settings-wallpaper { font-size: 13px; }

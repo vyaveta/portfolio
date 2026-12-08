@@ -1,34 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { BatteryCharging, BatteryWarning } from "lucide-react";
-
-type BatteryStatus = { level: number; charging: boolean; addEventListener: (event: string, listener: () => void) => void; removeEventListener: (event: string, listener: () => void) => void };
-type BatteryNavigator = Navigator & { getBattery?: () => Promise<BatteryStatus> };
+import { useBattery } from "@/components/widgets/use-battery";
 
 export default function BatteryWidget({ compact = false }: { compact?: boolean }) {
-  const [battery, setBattery] = useState<{ level: number; charging: boolean } | null>(null);
-
-  useEffect(() => {
-    const batteryNavigator = navigator as BatteryNavigator;
-    let manager: BatteryStatus | null = null;
-    let active = true;
-    const update = () => {
-      if (manager && active) setBattery({ level: Math.round(manager.level * 100), charging: manager.charging });
-    };
-    batteryNavigator.getBattery?.().then((result) => {
-      if (!active) return;
-      manager = result;
-      update();
-      manager.addEventListener("levelchange", update);
-      manager.addEventListener("chargingchange", update);
-    }).catch(() => setBattery(null));
-    return () => {
-      active = false;
-      manager?.removeEventListener("levelchange", update);
-      manager?.removeEventListener("chargingchange", update);
-    };
-  }, []);
+  const battery = useBattery();
 
   const level = battery?.level;
   const tone = level !== undefined && level <= 20 ? "low" : "normal";
