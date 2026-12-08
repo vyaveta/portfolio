@@ -15,7 +15,8 @@ export type SettingsPanelId =
   | "displays"
   | "wallpaper"
   | "lock-screen"
-  | "about";
+  | "about"
+  | "account";
 
 export const ACCENT_COLORS = [
   { name: "Blue", value: "#0a84ff" },

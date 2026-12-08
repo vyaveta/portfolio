@@ -2,7 +2,7 @@
 
 // Layout and panel ideas adapted from macOS-Portfolio by Akash Sharma (MIT License).
 
-import { useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
 import {
   Bell,
@@ -20,6 +20,7 @@ import {
   PanelBottom,
   Search,
   SunMedium,
+  User,
   Volume2,
   VolumeX,
   Wifi,
@@ -53,7 +54,9 @@ const PANELS: PanelInfo[] = [
   { id: "displays", label: "Displays", icon: SunMedium, color: "#0a84ff", keywords: "brightness night shift screen" },
   { id: "wallpaper", label: "Wallpaper", icon: ImageIcon, color: "#32ade6", keywords: "background desktop picture" },
   { id: "lock-screen", label: "Lock Screen", icon: Lock, color: "#1c1c1e", keywords: "startup boot sign in login reset" },
-  { id: "about", label: "About", icon: Info, color: "#8e8e93", keywords: "adwaith portfolio resume credits version" },
+  { id: "about", label: "About", icon: Info, color: "#8e8e93", keywords: "mac portfolio version system built credits" },
+  // The account row at the top of the sidebar; like the Apple Account row, its pane is titled with the row's subtitle.
+  { id: "account", label: "Portfolio & Résumé", icon: User, color: "#8e8e93", keywords: "adwaith account profile resume cv projects developer" },
 ];
 
 const GROUPS: SettingsPanelId[][] = [
@@ -128,14 +131,30 @@ function Slider({ value, min, max, step = 1, onChange, label, start, end }: {
   );
 }
 
-function PanelHeader({ panel, description }: { panel: PanelInfo; description: ReactNode }) {
+/** The group box at the top of a pane: its icon, name and purpose, and its main switch if it has one. */
+function PanelHeader({ panel, description, control }: { panel: PanelInfo; description: ReactNode; control?: ReactNode }) {
+  const { mobile } = useWindow();
+  // iOS stacks the header: a large icon, the name and purpose centered, then the main switch as a row.
+  if (mobile) {
+    return (
+      <div className="settings-card settings-panel-header">
+        <div className="settings-panel-header-hero">
+          <PanelIcon panel={panel} size={58} />
+          <h2>{panel.label}</h2>
+          <p>{description}</p>
+        </div>
+        {control && <Row label={panel.label}>{control}</Row>}
+      </div>
+    );
+  }
   return (
-    <div className="settings-panel-header">
-      <PanelIcon panel={panel} size={44} />
-      <div>
+    <div className="settings-card settings-panel-header">
+      <PanelIcon panel={panel} size={40} />
+      <div className="settings-panel-header-text">
         <h2>{panel.label}</h2>
         <p>{description}</p>
       </div>
+      {control}
     </div>
   );
 }
@@ -145,10 +164,11 @@ function WifiPanel() {
   const { wifi } = useSettings();
   return (
     <>
-      <PanelHeader panel={panelInfo("wifi")} description="Set up Wi-Fi to connect to the internet." />
-      <Section>
-        <Row label="Wi-Fi"><Toggle label="Wi-Fi" checked={wifi} onChange={(value) => updateSettings({ wifi: value })} /></Row>
-      </Section>
+      <PanelHeader
+        panel={panelInfo("wifi")}
+        description="Set up Wi-Fi to connect to the internet."
+        control={<Toggle label="Wi-Fi" checked={wifi} onChange={(value) => updateSettings({ wifi: value })} />}
+      />
       {wifi && (
         <>
           <Section title="Known Network">
@@ -168,9 +188,12 @@ function BluetoothPanel() {
   const { bluetooth, airdrop } = useSettings();
   return (
     <>
-      <PanelHeader panel={panelInfo("bluetooth")} description="Connect to accessories you can use for activities such as streaming music, typing, and gaming." />
-      <Section footer={bluetooth ? "This Mac is discoverable as “Adwaith’s MacBook Pro” while Bluetooth settings is open." : undefined}>
-        <Row label="Bluetooth"><Toggle label="Bluetooth" checked={bluetooth} onChange={(value) => updateSettings({ bluetooth: value })} /></Row>
+      <PanelHeader
+        panel={panelInfo("bluetooth")}
+        description="Connect to accessories you can use for activities such as streaming music, typing, and gaming."
+        control={<Toggle label="Bluetooth" checked={bluetooth} onChange={(value) => updateSettings({ bluetooth: value })} />}
+      />
+      <Section footer={bluetooth ? "This Mac is discoverable as “Adwaith’s Mac” while Bluetooth settings is open." : undefined}>
         <Row label="AirDrop" description="Share files with nearby devices."><Toggle label="AirDrop" checked={airdrop} onChange={(value) => updateSettings({ airdrop: value })} /></Row>
       </Section>
       {bluetooth && (
@@ -355,33 +378,56 @@ function LockScreenPanel() {
   );
 }
 
+/** General › About: this "Mac", drawn as a laptop showing the current wallpaper, and its specs. */
 function AboutPanel() {
-  const { openApp } = useWindowManager();
+  const { wallpaper } = useSettings();
+  const dark = useIsDark();
+  const active = getWallpaper(wallpaper);
   return (
     <>
       <div className="settings-about">
-        <div className="settings-about-avatar">A</div>
-        <h2>Adwaith&apos;s Portfolio</h2>
-        <p>Full-Stack Developer</p>
+        <div className="settings-about-device" aria-hidden="true">
+          <Image src={dark && active.dark ? active.dark : active.light} alt="" width={168} height={105} sizes="168px" />
+        </div>
+        <h2>macOS Portfolio</h2>
+        <p>Version 1.0</p>
       </div>
       <Section>
-        <Row label="Name">Adwaith</Row>
-        <Row label="Focus">React · Next.js · TypeScript · Node.js</Row>
+        <Row label="Name">Adwaith&apos;s Mac</Row>
+        <Row label="Developer">Adwaith</Row>
         <Row label="Built with">Next.js, React, TypeScript, GSAP</Row>
-        <Row label="Version">macOS Portfolio 1.0</Row>
-      </Section>
-      <Section>
-        <Row label="Projects" description="Browse my work in Finder.">
-          <button type="button" className="settings-button" onClick={() => openApp("finder")}>Open</button>
-        </Row>
-        <Row label="Résumé" description="Download or view my résumé as a PDF.">
-          <a className="settings-button" href="/files/resume.pdf" target="_blank" rel="noreferrer"><FileText size={13} />View<ExternalLink size={11} /></a>
-        </Row>
+        <Row label="Interface">Liquid Glass</Row>
       </Section>
       <p className="settings-footnote settings-credits">
         This portfolio is styled after macOS. It is not affiliated with Apple. Some layout ideas and wallpapers are adapted from
         {" "}<em>macOS-Portfolio</em> by Akash Sharma, used under the MIT License.
       </p>
+    </>
+  );
+}
+
+/** The account row's pane, in the place of Apple Account: who built this, and where to see the work. */
+function AccountPanel() {
+  const { openApp } = useWindowManager();
+  const { switchToApp } = useWindow();
+  return (
+    <>
+      <div className="settings-about">
+        <div className="settings-about-avatar">A</div>
+        <h2>Adwaith</h2>
+        <p>Full-Stack Developer</p>
+      </div>
+      <Section>
+        <Row label="Focus">React · Next.js · TypeScript · Node.js</Row>
+      </Section>
+      <Section>
+        <Row label="Projects" description="Browse my work in Finder.">
+          <button type="button" className="settings-button" onClick={() => (switchToApp ?? openApp)("finder")}>Open</button>
+        </Row>
+        <Row label="Résumé" description="Download or view my résumé as a PDF.">
+          <a className="settings-button" href="/files/resume.pdf" target="_blank" rel="noreferrer"><FileText size={13} />View<ExternalLink size={11} /></a>
+        </Row>
+      </Section>
     </>
   );
 }
@@ -397,6 +443,7 @@ const PANEL_COMPONENTS: Record<SettingsPanelId, ComponentType> = {
   wallpaper: WallpaperPanel,
   "lock-screen": LockScreenPanel,
   about: AboutPanel,
+  account: AccountPanel,
 };
 
 // ─── App ─────────────────────────────────────────────────────────────────────
@@ -406,6 +453,8 @@ export default function SystemSettings() {
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<{ stack: SettingsPanelId[]; index: number }>({ stack: [settingsPanel], index: 0 });
   const [mobileShowsPanel, setMobileShowsPanel] = useState(false);
+  // Phones: the large "Settings" title folds into the bar once the list scrolls past it, as on iOS.
+  const [listScrolled, setListScrolled] = useState(false);
 
   const current = panelInfo(settingsPanel);
   const Panel = PANEL_COMPONENTS[current.id];
@@ -435,28 +484,56 @@ export default function SystemSettings() {
   const showSidebar = !mobile || !mobileShowsPanel;
   const showContent = !mobile || mobileShowsPanel;
 
+  // As in macOS, the sidebar is one list: Tab stops on the selected row only, and ↑ and ↓ move the
+  // selection (the search field keeps its arrow keys). Phones get a plain list instead.
+  const sidebarRef = useRef<HTMLElement>(null);
+  const rows: SettingsPanelId[] = ["account", ...GROUPS.flat().filter((id) => !matches || matches.has(id))];
+  const tabStop = rows.includes(current.id) ? current.id : rows[0];
+  const rowTabIndex = (id: SettingsPanelId) => (mobile ? undefined : id === tabStop ? 0 : -1);
+  const onSidebarKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (mobile || (event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+    const index = rows.indexOf(current.id);
+    const next = index < 0 ? rows[0] : rows[Math.min(rows.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)))];
+    navigate(next);
+    sidebarRef.current?.querySelector<HTMLElement>(`[data-panel="${next}"]`)?.focus();
+  };
+
   return (
     <>
       <WindowTitlebar className="settings-titlebar">
         {!mobile && (
           <div className="settings-titlebar-main">
-            <button type="button" onClick={() => step(-1)} disabled={history.index === 0} aria-label="Back"><ChevronLeft size={17} /></button>
-            <button type="button" onClick={() => step(1)} disabled={history.index >= history.stack.length - 1} aria-label="Forward"><ChevronRight size={17} /></button>
+            <div className="settings-nav-capsule">
+              <button type="button" onClick={() => step(-1)} disabled={history.index === 0} aria-label="Back"><ChevronLeft size={17} /></button>
+              <button type="button" onClick={() => step(1)} disabled={history.index >= history.stack.length - 1} aria-label="Forward"><ChevronRight size={17} /></button>
+            </div>
             <strong>{current.label}</strong>
           </div>
         )}
-        {mobile && <strong className="settings-mobile-title">{showContent ? current.label : "Settings"}</strong>}
+        {mobile && showContent && (
+          <button type="button" className="settings-mobile-back" onClick={() => { setListScrolled(false); setMobileShowsPanel(false); }} aria-label="Back to Settings">
+            <ChevronLeft size={24} strokeWidth={2.2} />
+          </button>
+        )}
+        {mobile && (
+          <strong className={`settings-mobile-title${showContent || listScrolled ? " is-shown" : ""}`} aria-hidden={!showContent || undefined}>
+            {showContent ? current.label : "Settings"}
+          </strong>
+        )}
       </WindowTitlebar>
       <div className="settings-body">
         {showSidebar && (
-          <aside className="settings-sidebar">
+          <aside ref={sidebarRef} className="settings-sidebar" onKeyDown={onSidebarKey} onScroll={mobile ? (event) => setListScrolled(event.currentTarget.scrollTop > 34) : undefined}>
+            {mobile && <h1 className="settings-mobile-heading">Settings</h1>}
             <label className="settings-search">
               <Search size={13} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search settings" />
             </label>
-            <button type="button" className={`settings-account${current.id === "about" ? " is-selected" : ""}`} onClick={() => navigate("about")}>
+            <button type="button" data-panel="account" tabIndex={rowTabIndex("account")} className={`settings-account${current.id === "account" && !mobile ? " is-selected" : ""}`} onClick={() => navigate("account")}>
               <span className="settings-account-avatar">A</span>
               <span><strong>Adwaith</strong><small>Portfolio &amp; Résumé</small></span>
+              {mobile && <ChevronRight className="settings-chevron" size={18} strokeWidth={2.4} aria-hidden="true" />}
             </button>
             {GROUPS.map((group) => {
               const visible = group.filter((id) => !matches || matches.has(id));
@@ -467,10 +544,11 @@ export default function SystemSettings() {
                     const panel = panelInfo(id);
                     return (
                       <li key={id}>
-                        <button type="button" className={`settings-nav-item${id === current.id && !mobile ? " is-selected" : ""}`} onClick={() => navigate(id)}>
-                          <PanelIcon panel={panel} />
+                        <button type="button" data-panel={id} tabIndex={rowTabIndex(id)} className={`settings-nav-item${id === current.id && !mobile ? " is-selected" : ""}`} onClick={() => navigate(id)}>
+                          <PanelIcon panel={panel} size={mobile ? 30 : 20} />
                           <span>{panel.label}</span>
                           {status[id] && <small>{status[id]}</small>}
+                          {mobile && <ChevronRight className="settings-chevron" size={18} strokeWidth={2.4} aria-hidden="true" />}
                         </button>
                       </li>
                     );
@@ -482,8 +560,7 @@ export default function SystemSettings() {
           </aside>
         )}
         {showContent && (
-          <main className="settings-content">
-            {mobile && <button type="button" className="settings-mobile-back" onClick={() => setMobileShowsPanel(false)}><ChevronLeft size={16} />Settings</button>}
+          <main key={current.id} className="settings-content">
             <Panel />
           </main>
         )}
