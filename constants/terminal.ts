@@ -1,3 +1,8 @@
+// The Terminal app's files. Their contents come from constants/profile.ts and constants/resume.ts.
+
+import { PROFILE, shortUrl } from "@/constants/profile";
+import { EDUCATION, EXPERIENCE, LEARNING, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
+
 export interface TerminalFile {
   id: string;
   title: string;
@@ -6,166 +11,62 @@ export interface TerminalFile {
   children?: TerminalFile[];
 }
 
+const file = (id: string, title: string, content: string): TerminalFile => ({ id, title, type: "file", content });
+const folder = (id: string, title: string, children: TerminalFile[]): TerminalFile => ({ id, title, type: "folder", children });
+
+const skills = SKILLS.map((group) => `${group.category}: ${group.items.join(", ")}`).join("\n");
+const education = EDUCATION.map((item) => `${item.course}, ${item.school} (${item.from} – ${item.to})`).join("\n");
+
 export const terminalFilesystem: TerminalFile[] = [
-  {
-    id: "about",
-    title: "about",
-    type: "folder",
-    children: [
-      {
-        id: "about-me",
-        title: "intro.txt",
-        type: "file",
-        content: `Hi, I'm Adwaith! 👋
-A Full Stack Developer specializing in JavaScript, React, Next.js, and TypeScript.
+  folder("about", "about", [
+    file("about-me", "intro.txt", `Hi, I'm ${PROFILE.firstName}! 👋
+A ${PROFILE.title} from ${PROFILE.location}.
 
-Passionate about building sleek, interactive web applications with great UX and clean code.
+${SUMMARY}
 
-Currently exploring: Rust, WebAssembly, and DevOps.`
-      },
-      {
-        id: "about-skills",
-        title: "skills.txt",
-        type: "file",
-        content: `Technical Skills:
+Currently learning ${LEARNING}.`),
+    file("about-skills", "skills.txt", `Technical Skills:
 
-Frontend: React.js, Next.js, TypeScript, Tailwind CSS, GSAP
-Mobile: React Native, Expo
-Backend: Node.js, Express, NestJS, Hono
-Database: MongoDB, PostgreSQL
-Dev Tools: Git, GitHub, Docker, Vercel`
-      },
-      {
-        id: "about-contact",
-        title: "contact.txt",
-        type: "file",
-        content: `Contact Information:
+${skills}`),
+    file("about-contact", "contact.txt", `Contact Information:
 
-📧 Email: adwaithkalabham@gmail.com
-📱 Phone: 9037426810
-🐙 GitHub: github.com/vyaveta
-💼 LinkedIn: linkedin.com/in/adwaith-kalabham-a601a6244`
-      }
-    ]
-  },
-  {
-    id: "projects",
-    title: "projects",
-    type: "folder",
-    children: [
-      {
-        id: "project-nike",
-        title: "nike-ecommerce",
-        type: "folder",
-        children: [
-          {
-            id: "nike-desc",
-            title: "description.txt",
-            type: "file",
-            content: `Nike Ecommerce Website
-A sleek and modern platform for shopping the latest Nike collections.
-Built with Next.js, Tailwind CSS, and GSAP for smooth animations.
+📍 Location: ${PROFILE.location}
+📧 Email: ${PROFILE.email}
+📱 Phone: ${PROFILE.phone}
+🌐 Website: ${shortUrl(PROFILE.website)}
+🐙 GitHub: ${shortUrl(PROFILE.github)}
+💼 LinkedIn: ${shortUrl(PROFILE.linkedin)}`),
+  ]),
+  folder("experience", "experience", EXPERIENCE.map((job) => file(`job-${job.company.toLowerCase()}`, `${job.company.toLowerCase()}.txt`, `${job.role} · ${job.company}
+${job.place} · ${job.from} – ${job.to}
 
-🔗 Demo: https://youtu.be/fZdTYswuZjU`
-          },
-          {
-            id: "nike-tech",
-            title: "tech-stack.txt",
-            type: "file",
-            content: `Tech Stack:
-- Next.js 14
-- Tailwind CSS
-- GSAP
-- TypeScript`
-          }
-        ]
-      },
-      {
-        id: "project-ai",
-        title: "ai-resume-analyzer",
-        type: "folder",
-        children: [
-          {
-            id: "ai-desc",
-            title: "description.txt",
-            type: "file",
-            content: `AI Resume Analyzer
-Smart tool that helps perfect your resume with instant AI-powered feedback.
-Built with Next.js, TypeScript, and OpenAI API.
+${job.highlights.map((line) => `• ${line}`).join("\n")}`))),
+  folder("projects", "projects", PROJECTS.map((project) => folder(`project-${project.id}`, project.id, [
+    file(`${project.id}-description`, "description.txt", `${project.name}
+${project.summary}
 
-🔗 Demo: https://youtu.be/iYOz165wGkQ`
-          },
-          {
-            id: "ai-tech",
-            title: "tech-stack.txt",
-            type: "file",
-            content: `Tech Stack:
-- Next.js 14
-- TypeScript
-- OpenAI API
-- Tailwind CSS`
-          }
-        ]
-      },
-      {
-        id: "project-food",
-        title: "food-delivery-app",
-        type: "folder",
-        children: [
-          {
-            id: "food-desc",
-            title: "description.txt",
-            type: "file",
-            content: `Food Delivery App
-Fast and convenient way to order meals from favorite restaurants.
-Real-time tracking, menu browsing, and seamless checkout.
-Built with React Native and Expo.
-
-🔗 Demo: https://youtu.be/LKrX390fJMw`
-          },
-          {
-            id: "food-tech",
-            title: "tech-stack.txt",
-            type: "file",
-            content: `Tech Stack:
-- React Native
-- Expo
-- Node.js
-- TypeScript`
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id: "resume",
-    title: "resume.pdf",
-    type: "file",
-    content: `Adwaith - Full Stack Developer
+🔗 ${project.link}: ${project.url}`),
+    file(`${project.id}-tech`, "tech-stack.txt", `Tech Stack:
+${project.tech.map((tech) => `- ${tech}`).join("\n")}`),
+  ]))),
+  file("resume", "resume.pdf", `${PROFILE.name} - ${PROFILE.title}
+${PROFILE.location}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 EXPERIENCE
-• Full Stack Developer - JavaScript Mastery (2023-Present)
-  Building interactive web applications with Next.js, React, TypeScript
+${EXPERIENCE.map((job) => `• ${job.role} - ${job.company} (${job.from} – ${job.to})`).join("\n")}
 
-• Open Source Contributor (2022-Present)
-  Contributing to various React and Node.js projects
+PROJECTS
+${PROJECTS.map((project) => `• ${project.name}`).join("\n")}
 
 SKILLS
-Frontend: React, Next.js, TypeScript, Tailwind, GSAP
-Mobile: React Native, Expo
-Backend: Node.js, Express, NestJS, Hono
-Database: MongoDB, PostgreSQL
-Tools: Git, Docker, Vercel, CI/CD
+${skills}
 
 EDUCATION
-B.Tech Computer Science & Engineering`
-  },
-  {
-    id: "readme",
-    title: "README.md",
-    type: "file",
-    content: `# Adwaith's Portfolio Terminal 🖥️
+${education}
+
+The PDF itself: ${shortUrl(PROFILE.website)}${PROFILE.resume}`),
+  file("readme", "README.md", `# ${PROFILE.firstName}'s Portfolio Terminal 🖥️
 
 Welcome to my interactive macOS-style portfolio!
 
@@ -181,11 +82,10 @@ Welcome to my interactive macOS-style portfolio!
 - \`rm -rf /\` - 🤐 (try at your own risk)
 
 ## Navigation
-- Use \`cd\` to enter folders: \`cd about\`, \`cd projects\`
+- \`cd about\`, \`cd experience\`, \`cd projects\`
 - Use \`cd ..\` to go up one level
 - Use \`cd ~\` or \`cd\` to return home
 
 ## Easter Eggs
-Try \`rm -rf /\` for a surprise... 🌧️`
-  }
+Try \`rm -rf /\` for a surprise... 🌧️`),
 ];

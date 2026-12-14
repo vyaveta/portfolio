@@ -80,7 +80,9 @@ function Card() {
         <Field label="mobile" value={displayPhone(PROFILE.phone)} href={`tel:${PROFILE.phone}`} copyText={PROFILE.phone} />
         <Field label="email" value={PROFILE.email} href={`mailto:${PROFILE.email}`} copyText={PROFILE.email} />
         <Field label="GitHub" value={shortUrl(PROFILE.github)} href={PROFILE.github} copyText={PROFILE.github} external />
-        <Field label="LinkedIn" value="adwaith-kalabham" href={PROFILE.linkedin} copyText={PROFILE.linkedin} external />
+        <Field label="LinkedIn" value={PROFILE.linkedinHandle} href={PROFILE.linkedin} copyText={PROFILE.linkedin} external />
+        <Field label="website" value={shortUrl(PROFILE.website)} href={PROFILE.website} copyText={PROFILE.website} external />
+        <Field label="location" value={PROFILE.location} />
       </section>
 
       <section className="contacts-fields" aria-label="Résumé">

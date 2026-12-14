@@ -7,8 +7,8 @@ import { ACCENT_COLORS, WALLPAPERS, getSettings } from "@/lib/settings";
 import { CITIES, formatClockTime, getClockState, repeatSummary, stopwatchElapsed, timerLeft } from "@/lib/clock";
 import { calculate, formatNumber } from "./math";
 import {
-  allSkills, contact, contactSummary, currentlyLearning, describeProject, education, experience, findProject, findTech,
-  introduction, listJoin, projects, skillGroups,
+  contact, contactSummary, currentlyLearning, describeProject, education, experience, experienceHighlights,
+  findProject, findTech, focus, introduction, listJoin, projects, skillGroups,
 } from "./knowledge";
 import { describeDuration, parseClockTime, parseDuration, parseRepeatDays, sameWord } from "./text";
 import type { Intent, Memory, Query, SiriAction, SiriReply } from "./types";
@@ -28,7 +28,7 @@ const OFF_WORDS = ["off", "disable", "deactivate", "stop", "hide", "remove", "no
 const turnsOff = (q: Query) => hasExact(q, ...OFF_WORDS) || has(q, "disable", "deactivate");
 const turnsOn = (q: Query) => hasExact(q, "on", "enable", "activate", "show", "start");
 const isShort = (q: Query, max = 3) => q.words.length <= max;
-/** A follow-up that names something new: "and in London?", "what about Docker?", "how about the nike one". */
+/** A follow-up that names something new: "and in London?", "what about Docker?", "how about the netflix one". */
 const isFollowUp = (q: Query) => startsWith(q, /^(and|what about|how about|ok and|also)\b/) || isShort(q, 3);
 
 const now = () => new Date();
@@ -78,7 +78,7 @@ export const STARTER_SUGGESTIONS = ["Who is Adwaith?", "What are his skills?", "
 
 const HELP_TEXT = [
   "Here's some of what I can do:",
-  "• About Adwaith: “What are his skills?”, “Does he know Docker?”, “Tell me about the Nike project”, “Email him”",
+  "• About Adwaith: “What are his skills?”, “Does he know Redux?”, “Tell me about the Netflix clone”, “Email him”",
   "• Apps: “Open Notes”, “Show me his GitHub”",
   "• Settings: “Dark mode”, “Volume 40%”, “Make the Dock bigger”, “Purple accent”, “Next wallpaper”",
   "• Clock: “Set a timer for 10 minutes”, “Wake me up at 7am on weekdays”, “Start the stopwatch”, “Time in Tokyo”",
@@ -601,14 +601,14 @@ export const INTENTS: Intent[] = [
     id: "about",
     examples: ["Who is Adwaith?", "Tell me about him"],
     score: (q) => {
-      const subject = hasExact(q, "adwaith", "him", "he", "kalabham", "the developer", "the owner", "this guy");
+      const subject = hasExact(q, "adwaith", "him", "he", "kalabham", "vinod", "the developer", "the owner", "this guy");
       if (subject && has(q, "who is", "who", "about", "introduce", "tell me", "describe", "summary", "bio")) return 0.85;
       if (subject && has(q, "what does he do", "what does adwaith do", "for a living", "his job", "his role", "his profession", "what he does")) return 0.85;
       if (has(q, "who made this", "who built this", "whose portfolio", "who owns this", "whose site")) return 0.85;
       return hasExact(q, "adwaith") && isShort(q, 2) ? 0.6 : 0;
     },
     run: (_, m) => {
-      m.more = { text: `Adwaith works with ${listJoin(allSkills().slice(0, 6))} and more.`, suggestions: ["What are his skills?", "Show me the projects"] };
+      m.more = { text: `Adwaith mostly works with ${listJoin(focus())}.`, suggestions: ["What are his skills?", "Show me the projects"] };
       return { text: introduction(), suggestions: ["What is he learning?", "Show me the projects", "How can I contact him?"] };
     },
   },
@@ -624,13 +624,13 @@ export const INTENTS: Intent[] = [
     run: (q) => {
       const groups = skillGroups();
       const category = groups.find((group) => has(q, group.category.toLowerCase()));
-      if (category) return { text: `For ${category.category.toLowerCase()}, Adwaith uses ${listJoin(category.skills)}.`, suggestions: ["What are all his skills?", "Does he know Docker?"] };
-      return { text: `Adwaith works with:\n${groups.map((group) => `• ${group.category}: ${group.skills.join(", ")}`).join("\n")}`, suggestions: ["Does he know Python?", "Show me the projects"] };
+      if (category) return { text: `For ${category.category.toLowerCase()}, Adwaith uses ${listJoin(category.skills)}.`, suggestions: ["What are all his skills?", "Does he know Redux?"] };
+      return { text: `Adwaith works with:\n${groups.map((group) => `• ${group.category}: ${group.skills.join(", ")}`).join("\n")}`, suggestions: ["Does he know Prisma?", "Show me the projects"] };
     },
   },
   {
     id: "skill-check",
-    examples: ["Does he know Docker?", "Can he use Python?"],
+    examples: ["Does he know Redux?", "Can he use Prisma?"],
     score: (q, m) => {
       const tech = findTech(q.text);
       if (!tech) return 0;
@@ -647,7 +647,7 @@ export const INTENTS: Intent[] = [
         const group = skillGroups().find((item) => item.skills.includes(tech.name));
         const used = projects().filter((project) => project.tech.some((item) => item.toLowerCase().includes(tech.name.toLowerCase().replace(/\.js$/, ""))));
         const inProjects = used.length ? ` He used it in ${listJoin(used.map((project) => project.name))}.` : "";
-        return { text: `Yes, ${tech.name} is one of Adwaith's skills${group ? ` (${group.category.toLowerCase()})` : ""}.${inProjects}`, suggestions: ["What about Docker?", "What are all his skills?"] };
+        return { text: `Yes, ${tech.name} is one of Adwaith's skills${group ? ` (${group.category.toLowerCase()})` : ""}.${inProjects}`, suggestions: ["What about TypeScript?", "What are all his skills?"] };
       }
       if (learning) return { text: `He's currently exploring ${learning}, so it's something he's learning right now.`, suggestions: ["What is he learning?"] };
       return { text: `${tech.name} isn't in the skills Adwaith lists here. He might still know it: the quickest way to find out is to ask him at ${contact.email}.`, suggestions: ["Email him", "What are his skills?"] };
@@ -665,7 +665,7 @@ export const INTENTS: Intent[] = [
   },
   {
     id: "projects",
-    examples: ["Show me the projects", "Which projects use React Native?"],
+    examples: ["Show me the projects", "Which projects use Redux?"],
     score: (q) => {
       if (!has(q, "projects", "project", "portfolio pieces", "what has he built", "what has he made", "things he built", "his work", "case studies", "apps he made")) return 0;
       if (findProject(q.text) !== null || has(q, "next project", "previous project")) return 0;
@@ -689,7 +689,7 @@ export const INTENTS: Intent[] = [
   },
   {
     id: "project-detail",
-    examples: ["Tell me about the Nike project"],
+    examples: ["Tell me about the Netflix clone"],
     score: (q, m) => {
       const index = findProject(q.text);
       if (index !== null) return isOpen(q) && has(q, "demo", "video") ? 0.6 : 0.9;
@@ -703,32 +703,34 @@ export const INTENTS: Intent[] = [
       const project = all[index];
       m.project = index;
       m.link = project.demo;
-      return { text: describeProject(project), suggestions: [...(project.demo ? ["Open the demo"] : []), "Next project"] };
+      const open = { "Live Site": "Open the live site", GitHub: "Open the repo", "LinkedIn Post": "Open the post" }[project.link];
+      return { text: describeProject(project), suggestions: [open, "Next project"] };
     },
   },
   {
     id: "open-demo",
     command: true,
-    examples: ["Open the demo"],
+    examples: ["Open the live site"],
     score: (q, m) => {
       const named = findProject(q.text);
-      if ((named !== null || m.link) && has(q, "demo", "video", "watch")) return 0.92;
+      if ((named !== null || m.link) && has(q, "demo", "live", "live site", "repo", "repository", "post", "video", "watch")) return 0.92;
       return m.link && isShort(q, 3) && hasExact(q, "open it", "show me", "show it", "play it", "watch it", "open that") ? 0.88 : 0;
     },
     run: (q, m) => {
       const named = findProject(q.text);
       const url = named !== null ? projects()[named].demo : m.link;
-      if (!url) return { text: "That project doesn't have a demo link." };
-      return { text: "Opening the demo.", actions: [{ type: "open-url", url }] };
+      if (!url) return { text: "Which project? Ask me to show the projects first." };
+      return { text: "Opening it.", actions: [{ type: "open-url", url }] };
     },
   },
   {
     id: "experience",
     examples: ["What's his experience?"],
     score: (q) => (has(q, "experience", "worked at", "work history", "career", "job", "jobs", "employer", "company", "companies", "years of", "how long has he") && !findTech(q.text) ? 0.88 : 0),
-    run: () => {
+    run: (_, m) => {
       const items = experience();
-      return { text: items.length ? `From his résumé:\n${items.map((item) => `• ${item}`).join("\n")}` : "His résumé here doesn't list experience.", suggestions: ["Open his résumé", "What did he study?"] };
+      if (items.length) m.more = { text: experienceHighlights() };
+      return { text: items.length ? `From his résumé:\n${items.map((item) => `• ${item}`).join("\n")}` : "His résumé here doesn't list experience.", suggestions: ["Tell me more", "What did he study?", "Open his résumé"] };
     },
   },
   {
@@ -737,14 +739,16 @@ export const INTENTS: Intent[] = [
     score: (q) => (has(q, "education", "study", "studied", "degree", "college", "university", "qualification", "graduate", "graduated", "school") || hasExact(q, "btech", "b tech") ? 0.88 : 0),
     run: () => {
       const items = education();
-      return { text: items.length ? `Adwaith studied ${items.join(", ")}.` : "His résumé here doesn't mention education." };
+      return { text: items.length ? `On his résumé: ${items.join(", ")}.` : "His résumé here doesn't mention education." };
     },
   },
   {
     id: "personal",
     examples: ["Where does he live?"],
     score: (q) => (has(q, "where does he live", "where is he from", "where is he based", "where is adwaith", "location", "how old", "his age", "birthday", "married", "girlfriend", "salary", "hobbies") ? 0.85 : 0),
-    run: () => ({ text: "That isn't something Adwaith shares in his portfolio. You could ask him directly.", suggestions: ["How can I contact him?"] }),
+    run: (q) => has(q, "where", "location")
+      ? { text: `He's based in ${contact.location}.`, suggestions: ["How can I contact him?"] }
+      : { text: "That isn't something Adwaith shares in his portfolio. You could ask him directly.", suggestions: ["How can I contact him?"] },
   },
   {
     id: "availability",
@@ -761,9 +765,10 @@ export const INTENTS: Intent[] = [
     examples: ["How can I contact him?", "What's his email?"],
     score: (q) => {
       if (isOpen(q) && hasExact(q, "github", "linkedin", "linked in")) return 0.4;
-      return has(q, "contact", "reach", "get in touch", "email address", "his email", "phone", "number", "mobile", "his github", "his linkedin", "social", "socials", "connect with") ? 0.86 : 0;
+      return has(q, "contact", "reach", "get in touch", "email address", "his email", "phone", "number", "mobile", "his github", "his linkedin", "his website", "social", "socials", "connect with") ? 0.86 : 0;
     },
     run: (q) => {
+      if (has(q, "website")) return { text: `His website is ${contact.website}.` };
       if (has(q, "email")) return { text: `Adwaith's email is ${contact.email}.`, suggestions: ["Email him"] };
       if (has(q, "phone", "number", "mobile", "call")) return { text: `Adwaith's phone number is ${contact.phone}.`, suggestions: ["Call him"] };
       if (hasExact(q, "github")) return { text: `He's ${contact.github} on GitHub.`, suggestions: ["Open his GitHub"] };

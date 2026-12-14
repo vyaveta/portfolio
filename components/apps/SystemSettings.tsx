@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { useWindowManager } from "@/components/window-manager/store";
+import { PROFILE } from "@/constants/profile";
+import { EDUCATION, EXPERIENCE, FOCUS } from "@/constants/resume";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import {
   ACCENT_COLORS,
@@ -415,18 +417,20 @@ function AccountPanel() {
     <>
       <div className="settings-about">
         <div className="settings-about-avatar">A</div>
-        <h2>Adwaith</h2>
-        <p>Full-Stack Developer</p>
+        <h2>{PROFILE.name}</h2>
+        <p>{PROFILE.title} · {PROFILE.location}</p>
       </div>
       <Section>
-        <Row label="Focus">React · Next.js · TypeScript · Node.js</Row>
+        <Row label="Focus">{FOCUS.join(" · ")}</Row>
+        <Row label={EXPERIENCE[0].company} description={EXPERIENCE[0].role}>{EXPERIENCE[0].from} – {EXPERIENCE[0].to}</Row>
+        <Row label={EDUCATION[0].school} description={EDUCATION[0].course}>{EDUCATION[0].from} – {EDUCATION[0].to}</Row>
       </Section>
       <Section>
         <Row label="Projects" description="Browse my work in Finder.">
           <button type="button" className="settings-button" onClick={() => (switchToApp ?? openApp)("finder")}>Open</button>
         </Row>
         <Row label="Résumé" description="Download or view my résumé as a PDF.">
-          <a className="settings-button" href="/files/resume.pdf" target="_blank" rel="noreferrer"><FileText size={13} />View<ExternalLink size={11} /></a>
+          <a className="settings-button" href={PROFILE.resume} target="_blank" rel="noreferrer"><FileText size={13} />View<ExternalLink size={11} /></a>
         </Row>
       </Section>
     </>

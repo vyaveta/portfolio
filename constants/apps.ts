@@ -62,7 +62,7 @@ export const APPS: AppDefinition[] = [
   { id: "notes", name: "Notes", icon: "/img/icons/notes.png", dock: 8, onDesktop: true, defaultSize: { width: 940, height: 580 }, minSize: { width: 760, height: 420 }, windowClassName: "notes-window" },
   { id: "calculator", name: "Calculator", icon: "/img/icons/calculator.png", dock: 9, defaultSize: { width: 260, height: 410 }, minSize: { width: 240, height: 380 }, windowClassName: "calculator-window" },
   { id: "clock", name: "Clock", icon: "/img/icons/clock.png", dock: 9.5, onDesktop: true, defaultSize: { width: 760, height: 540 }, minSize: { width: 600, height: 440 }, windowClassName: "clock-window" },
-  { id: "resume", name: "Resume", icon: "/img/icons/sf-icons/pdf.svg", defaultSize: { width: 720, height: 480 } },
+  { id: "resume", name: "Resume", icon: "/img/icons/sf-icons/pdf.svg", defaultSize: { width: 760, height: 640 }, minSize: { width: 440, height: 360 } },
   { id: "system-settings", name: "System Settings", icon: "/img/icons/settings.png", dock: 10, defaultSize: { width: 800, height: 560 }, minSize: { width: 680, height: 440 }, windowClassName: "settings-window" },
   { id: "app-store", name: "App Store", icon: "/img/icons/app-store.png", defaultSize: { width: 720, height: 480 } },
   { id: "trash", name: "Trash", icon: "/images/trash.png", dock: 100, system: true, defaultSize: standard },

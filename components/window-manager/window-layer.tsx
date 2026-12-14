@@ -14,6 +14,7 @@ import SystemSettings from "@/components/apps/SystemSettings";
 import Music from "@/components/apps/Music";
 import Contacts from "@/components/apps/Contacts";
 import Clock from "@/components/apps/Clock";
+import Resume from "@/components/apps/Resume";
 
 /** Content component for each app. Apps without one get the placeholder below. */
 export const APP_COMPONENTS: Partial<Record<AppId, ComponentType>> = {
@@ -26,6 +27,7 @@ export const APP_COMPONENTS: Partial<Record<AppId, ComponentType>> = {
   "system-settings": SystemSettings,
   music: Music,
   contact: Contacts, clock: Clock,
+  resume: Resume,
 };
 
 export function PlaceholderApp() {
@@ -38,7 +40,6 @@ export function PlaceholderApp() {
         <img src={app.icon} alt="" />
         <h1>{app.name}</h1>
         <p>This window is part of Adwaith&apos;s interactive portfolio desktop.</p>
-        {app.id === "resume" && <a href="/files/resume.pdf" target="_blank" rel="noreferrer">Open resume PDF</a>}
       </div>
     </>
   );
