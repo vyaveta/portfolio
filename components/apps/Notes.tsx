@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 type FolderId = "all" | "portfolio" | "personal" | "deleted";
@@ -33,7 +34,10 @@ interface Note {
   deletedAt?: number;
 }
 
-const STORAGE_KEY = "macos-portfolio:notes";
+// v2: the starter notes now come from the résumé.
+const STORAGE_KEY = "macos-portfolio:notes-v2";
+const OLD_STORAGE_KEY = "macos-portfolio:notes";
+const OLD_STARTERS = ["welcome", "learning", "ideas", "stack", "reading"];
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -50,27 +54,36 @@ const seedNotes = (): Note[] => {
     ({ id, title, body, folder, pinned, createdAt: now - age, updatedAt: now - age });
   return [
     note("welcome", "Hi, I'm Adwaith 👋",
-      "Welcome to my portfolio, built to feel like a Mac.\n\nHave a look around:\n• Portfolio (Finder) has my projects\n• Skills (Terminal) lists what I work with\n• Contact has how to reach me\n\nThese notes are yours too: edit them, pin them or write new ones. They're saved in this browser.",
+      "Welcome to my portfolio, built to feel like a Mac.\n\nHave a look around:\n• Portfolio (Finder) has my projects\n• Resume has my experience, with the PDF\n• Skills (Terminal) lists what I work with\n• Contact has how to reach me\n\nThese notes are yours too: edit them, pin them or write new ones. They're saved in this browser.",
       "portfolio", 2 * HOUR, true),
-    note("learning", "Currently learning",
-      "✓ Next.js App Router and Server Components\n✓ GSAP animations\n○ Advanced TypeScript patterns\n○ System design basics",
+    note("about", "About me", SUMMARY, "portfolio", 5 * HOUR),
+    note("experience", "Work experience",
+      EXPERIENCE.map((job) => `${job.company} · ${job.from} – ${job.to}\n${job.role}, ${job.place}`).join("\n\n"),
       "portfolio", 26 * HOUR),
-    note("ideas", "Project ideas",
-      "• This macOS-style portfolio (done!)\n• A real-time collaborative whiteboard\n• A CLI tool that writes changelogs from git history\n• A habit tracker with streaks and charts",
+    note("projects", "Projects",
+      PROJECTS.map((project) => `• ${project.name}: ${project.summary}\n${project.url}`).join("\n\n"),
       "portfolio", 3 * DAY),
     note("stack", "My stack",
-      "Frontend: React, Next.js, TypeScript, Tailwind CSS\nBackend: Node.js, Express, REST APIs\nDatabases: MongoDB, PostgreSQL\nTools: Git, VS Code, Figma",
+      SKILLS.map((group) => `${group.category}: ${group.items.join(", ")}`).join("\n"),
       "portfolio", 9 * DAY),
-    note("reading", "Reading list",
-      "○ Clean Code, Robert C. Martin\n○ The Pragmatic Programmer\n○ Designing Data-Intensive Applications",
+    note("learning", "Currently learning",
+      EDUCATION.map((item) => `○ ${item.course}\n${item.school}, ${item.from} – ${item.to}`).join("\n\n"),
       "personal", 40 * DAY),
   ];
+};
+
+/** Notes from before the résumé update: drop the starter ones nobody changed, keep the rest. */
+const upgrade = (notes: Note[]) => {
+  const kept = notes.filter((note) => !(OLD_STARTERS.includes(note.id) && note.updatedAt === note.createdAt && !note.deletedAt));
+  return [...kept, ...seedNotes().filter((seed) => !kept.some((note) => note.id === seed.id))];
 };
 
 const loadNotes = (): Note[] => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) return JSON.parse(stored) as Note[];
+    const old = localStorage.getItem(OLD_STORAGE_KEY);
+    if (old) return upgrade(JSON.parse(old) as Note[]);
   } catch {
     // Fall through to the starter notes.
   }

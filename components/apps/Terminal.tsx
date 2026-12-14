@@ -234,7 +234,7 @@ Navigation:
          \`:+shdmNNNmy/\`         -----------------
        -/ymNMMMMMMMMMmy/-       OS: macOS Portfolio 1.0
      \`+ymNMMMMMMMMMMMMMmy+\`     Host: MacBook Pro (Simulated)
-   \`/ymNMMMMMMMMMMMMMMMmy/\`   Kernel: Next.js 14 + React 18
+   \`/ymNMMMMMMMMMMMMMMMmy/\`   Kernel: Next.js 16 + React 19
   \`+ymNMMMMMMMMMMMMMMMMmy+\`  Uptime: ${uptime}
 .symNMMMMMMMMMMMMMMMMMmys.   Shell: zsh (simulated)
 /ymNMMMMMMMMMMMMMMMMMMMy/    Terminal: portfolio-terminal

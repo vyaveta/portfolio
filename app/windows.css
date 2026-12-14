@@ -3208,7 +3208,8 @@ body,
 }
 
 .finder-icon-image { display: grid; place-items: center; width: 70px; height: 66px; border-radius: 9px; }
-.finder-icon-label { max-width: 94px; padding: 1px 5px; overflow: hidden; border-radius: 4px; font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+/* Long names wrap to two lines, like Finder's. */
+.finder-icon-label { display: -webkit-box; max-width: 94px; padding: 1px 5px; overflow: hidden; border-radius: 4px; font-size: 12px; line-height: 16px; text-align: center; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .finder-icon.is-selected .finder-icon-image { background: var(--finder-selected); }
 .finder-icon.is-selected .finder-icon-label { background: var(--accent); color: #fff; }
 .finder-icon:focus-visible .finder-icon-image { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -3398,3 +3399,51 @@ textarea,
   .desktop-welcome-text { animation: none; }
   .desktop-welcome-text [data-line] > span { transition: none; }
 }
+
+/* ─── Resume (components/apps/Resume.tsx) ────────────────────────────────────
+ * A page on a grey backdrop, like a PDF open in Preview. The page stays white in Dark appearance, as paper does. */
+.resume-view { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 24px; background: #e8e8ed; }
+:root[data-theme="dark"] .resume-view { background: #2a2a2c; }
+.resume-actions { display: flex; justify-content: flex-end; gap: 8px; max-width: 660px; margin: 0 auto 12px; }
+.resume-actions a { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: #fff; color: #1d1d1f; font-size: 12px; font-weight: 500; text-decoration: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+.resume-actions a.is-primary { background: var(--accent); color: #fff; }
+.resume-page { max-width: 660px; margin: 0 auto; padding: 34px 40px; background: #fff; color: #1d1d1f; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08); font-size: 13px; line-height: 1.5; }
+.resume-page header { padding-bottom: 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.12); text-align: center; }
+.resume-page h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.resume-page header p { margin: 4px 0 0; color: #6e6e73; }
+.resume-page .resume-contacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+.resume-page a { color: #0066cc; text-decoration: none; }
+.resume-page a:hover { text-decoration: underline; }
+.resume-page section { margin-top: 20px; }
+.resume-page h2 { margin: 0 0 8px; color: #0a57c2; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.resume-page h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.resume-entry + .resume-entry { margin-top: 14px; }
+.resume-entry-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.resume-page p { margin: 2px 0 0; }
+.resume-page .resume-muted { color: #6e6e73; font-size: 12px; }
+.resume-page ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
+.resume-page li + li { margin-top: 3px; }
+.resume-skills { display: grid; gap: 4px; margin: 0; }
+.resume-skills > div { display: grid; grid-template-columns: 84px 1fr; gap: 12px; }
+.resume-skills dt { font-weight: 600; }
+.resume-skills dd { margin: 0; }
+
+.is-mobile .resume-view { padding: 10px 10px 24px; }
+.is-mobile .resume-page { padding: 22px 16px; font-size: 14px; }
+.is-mobile .resume-actions a { height: 36px; padding: 0 16px; font-size: 14px; }
+.is-mobile .resume-skills { gap: 8px; }
+.is-mobile .resume-skills > div { grid-template-columns: 1fr; gap: 0; }
+
+/* ─── Finder Quick Look ──────────────────────────────────────────────────── */
+.finder-main { position: relative; }
+.finder-quicklook { position: absolute; inset: var(--finder-toolbar) 0 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.18); }
+.finder.is-mobile .finder-quicklook { inset: 0; }
+.finder-quicklook-panel { display: flex; flex-direction: column; width: min(420px, 100%); max-height: 100%; overflow: hidden; border-radius: 12px; background: var(--finder-bg); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3), 0 0 0 0.5px var(--finder-line); }
+.finder-quicklook-panel header { display: flex; flex-shrink: 0; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 0.5px solid var(--finder-line); }
+.finder-quicklook-panel header button { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--finder-selected); color: inherit; }
+.finder-quicklook-panel header strong { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.finder-quicklook-panel header a { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; text-decoration: none; }
+.finder-quicklook-panel p { margin: 0; overflow: auto; padding: 14px 16px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.is-mobile .finder-quicklook-panel header button { width: 32px; height: 32px; }
+.is-mobile .finder-quicklook-panel header a { padding: 7px 14px; font-size: 14px; }
+.is-mobile .finder-quicklook-panel p { font-size: 15px; }

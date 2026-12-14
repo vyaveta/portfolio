@@ -13,11 +13,12 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const georama = Georama({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-georama", display: "swap" });
 
 const title = `${PROFILE.firstName}'s Portfolio`;
-const description = `${PROFILE.name}, ${PROFILE.title}. A macOS desktop on laptops and an iPhone on phones: open the apps to see projects, skills and how to get in touch.`;
+const description = `${PROFILE.name}, ${PROFILE.title} in ${PROFILE.location}. A macOS desktop on laptops and an iPhone on phones: open the apps to see projects, skills and how to get in touch.`;
 
 // The tab icon, the Home Screen icons and the shared-link card are the files next to this one:
 // icon.svg, favicon.ico, apple-icon.png, manifest.ts and opengraph-image.tsx.
 export const metadata: Metadata = {
+  metadataBase: new URL(PROFILE.website),
   title,
   description,
   applicationName: title,

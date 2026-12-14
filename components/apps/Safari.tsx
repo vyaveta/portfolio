@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
+import { PROFILE } from "@/constants/profile";
+import { PROJECTS } from "@/constants/resume";
 
 
 
@@ -10,12 +12,14 @@ interface SafariState {
   currentURL: string;
 }
 
+/** His projects with a live site, which Safari can open in place (not this one: that would be Safari in Safari). */
+const PROJECT_ICONS: Record<string, string> = { "n8n-clone": "⚙️", "iteration-zero": "🎓", "netflix-clone": "🎬", "payment-calculator": "🧮" };
+
 const FAVORITES = [
-  { id: "my-github", title: "GitHub", icon: "🐙", link: "https://github.com/vyaveta" },
-  { id: "my-linkedin", title: "LinkedIn", icon: "💼", link: "https://www.linkedin.com/in/adwaith-kalabham-a601a6244/" },
-  { id: "my-twitter", title: "Twitter/X", icon: "🐦", link: "https://x.com" },
-  { id: "leetcode", title: "LeetCode", icon: "💻", link: "https://leetcode.com" },
-  { id: "email", title: "Email", icon: "📧", link: "mailto:adwaithkalabham@gmail.com" },
+  { id: "my-github", title: "GitHub", icon: "🐙", link: PROFILE.github },
+  { id: "my-linkedin", title: "LinkedIn", icon: "💼", link: PROFILE.linkedin },
+  { id: "email", title: "Email", icon: "📧", link: `mailto:${PROFILE.email}` },
+  ...PROJECTS.filter((project) => PROJECT_ICONS[project.id]).map((project) => ({ id: project.id, title: project.name, icon: PROJECT_ICONS[project.id], link: project.url })),
 ];
 
 const FREQUENT = [

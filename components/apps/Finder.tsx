@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, LayoutGrid, List, Search } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, ExternalLink, LayoutGrid, List, Search, X } from "lucide-react";
 import { PullDownButton, type PopUpItem } from "@/components/popup-button";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { PROFILE, shortUrl } from "@/constants/profile";
+import { PROJECTS, SUMMARY, type ResumeProject } from "@/constants/resume";
 
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -22,12 +24,47 @@ interface FileItem {
   icon: string;
   color?: string;
   children?: FileItem[];
+  /** Opening the file opens this address in a new tab. */
+  href?: string;
+  /** Opening the file shows this text in Quick Look (with a link to `href`, if it has one). */
+  text?: string;
 }
 
 
 // ─── Mock Filesystem ─────────────────────────────────────────────────────────
+const LINK_ICONS: Record<ResumeProject["link"], string> = {
+  "Live Site": "/img/icons/safari.png",
+  GitHub: "/img/icons/github.png",
+  "LinkedIn Post": "/img/icons/linkedin.svg",
+};
+
+/** One folder per project on the résumé: a README and the link. */
+const projectFolders: FileItem[] = PROJECTS.map((project) => ({
+  id: `project-${project.id}`,
+  name: project.name,
+  kind: "folder",
+  date: "Today",
+  icon: "/img/icons/folder-generic.png",
+  children: [
+    {
+      id: `${project.id}-readme`, name: "README.md", kind: "file", ext: "md", size: "1 KB", date: "Today", icon: "/images/txt.png", href: project.url,
+      text: `# ${project.name}\n\n${project.summary}\n\nBuilt with: ${project.tech.join(", ")}\n\n${project.link}: ${project.url}`,
+    },
+    { id: `${project.id}-link`, name: project.link, kind: "file", ext: "webloc", size: "1 KB", date: "Today", icon: LINK_ICONS[project.link], href: project.url },
+  ],
+}));
+
 const FILESYSTEM: Record<string, FileItem[]> = {
   home: [
+    {
+      id: "projects-folder",
+      name: "Projects",
+      kind: "folder",
+      date: "Today",
+      icon: "/img/icons/folder-dock.png",
+      color: "#F5A623",
+      children: projectFolders,
+    },
     {
       id: "desktop",
       name: "Desktop",
@@ -36,8 +73,14 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       icon: "/img/icons/folder-home.png",
       color: "#4A90E2",
       children: [
-        { id: "readme", name: "README.md", kind: "file", ext: "md", size: "2 KB", date: "Today", icon: "/images/txt.png" },
-        { id: "notes", name: "notes.txt", kind: "file", ext: "txt", size: "1 KB", date: "Yesterday", icon: "/images/txt.png" },
+        {
+          id: "readme", name: "README.md", kind: "file", ext: "md", size: "2 KB", date: "Today", icon: "/images/txt.png",
+          text: `# ${PROFILE.name}\n\n${PROFILE.title} · ${PROFILE.location}\n\n${SUMMARY}\n\nThe Projects folder has what I've built. Resume.pdf is in Documents.`,
+        },
+        {
+          id: "notes", name: "notes.txt", kind: "file", ext: "txt", size: "1 KB", date: "Yesterday", icon: "/images/txt.png",
+          text: `Say hello:\n\nEmail: ${PROFILE.email}\nPhone: ${PROFILE.phone}\nGitHub: ${shortUrl(PROFILE.github)}\nLinkedIn: ${shortUrl(PROFILE.linkedin)}`,
+        },
       ],
     },
     {
@@ -48,9 +91,7 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       icon: "/img/icons/folder-generic.png",
       color: "#F5A623",
       children: [
-        { id: "resume", name: "Resume.pdf", kind: "file", ext: "pdf", size: "340 KB", date: "Jun 1", icon: "/images/pdf.png" },
-        { id: "cover", name: "CoverLetter.docx", kind: "file", ext: "docx", size: "28 KB", date: "Jun 2", icon: "/images/plain.png" },
-        { id: "projects-folder", name: "Projects", kind: "folder", date: "Jun 3", icon: "/img/icons/folder-dock.png", color: "#F5A623" },
+        { id: "resume", name: "Resume.pdf", kind: "file", ext: "pdf", size: "102 KB", date: "Dec 14", icon: "/images/pdf.png", href: PROFILE.resume },
       ],
     },
     {
@@ -95,10 +136,16 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       date: "Today",
       icon: "/img/icons/folder-dock.png",
       color: "#34C759",
-      children: [
-        { id: "macos-portfolio", name: "macOS-Portfolio", kind: "folder", date: "Today", icon: "/img/icons/folder-generic.png", color: "#34C759" },
-        { id: "lib-project", name: "lib", kind: "folder", date: "Jun 3", icon: "/img/icons/folder-generic.png", color: "#34C759" },
-      ],
+      children: PROJECTS.filter((project) => project.link === "GitHub").map((project) => ({
+        id: `repo-${project.id}`,
+        name: project.url.slice(project.url.lastIndexOf("/") + 1),
+        kind: "file",
+        ext: "webloc",
+        size: "1 KB",
+        date: "Today",
+        icon: LINK_ICONS.GitHub,
+        href: project.url,
+      })),
     },
   ],
 };
@@ -117,6 +164,7 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
     title: "Favorites",
     items: [
       { id: "home", label: "Adwaith", icon: "/img/icons/folder-home.png" },
+      { id: "projects-folder", label: "Projects", icon: "/img/icons/folder-dock.png", parent: "home" },
       { id: "desktop", label: "Desktop", icon: "/img/icons/folder-home.png", parent: "home" },
       { id: "documents", label: "Documents", icon: "/images/folder.png", parent: "home" },
       { id: "downloads", label: "Downloads", icon: "/img/icons/sf-icons/download.svg", parent: "home" },
@@ -151,6 +199,11 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
 
 // ─── File Icon Component ──────────────────────────────────────────────────────
 const FileIcon = ({ item, size = 56 }: { item: FileItem; size?: number }) => {
+  // Link files wear the icon of where they go.
+  if (item.ext === "webloc") {
+    return <Image src={item.icon} alt={item.name} width={size} height={size} style={{ display: "inline-block", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.1))", objectFit: "contain" }} />;
+  }
+
   if (item.kind === "folder") {
     let customImg = "/img/icons/folder-generic.png";
     if (item.id === "repos" || item.id === "projects-folder") {
@@ -204,7 +257,7 @@ const SORT_ITEMS: PopUpItem[] = [
 
 const KINDS: Record<string, string> = {
   pdf: "PDF Document", md: "Markdown Document", txt: "Plain Text", docx: "Word Document", zip: "ZIP Archive",
-  jpg: "JPEG Image", jpeg: "JPEG Image", png: "PNG Image", mp3: "MP3 Audio", wav: "WAV Audio",
+  jpg: "JPEG Image", jpeg: "JPEG Image", png: "PNG Image", mp3: "MP3 Audio", wav: "WAV Audio", webloc: "Web Internet Location",
 };
 
 const kindLabel = (item: FileItem) => item.kind === "folder" ? "Folder" : KINDS[item.ext ?? ""] ?? "Document";
@@ -240,11 +293,17 @@ function sortBy(items: FileItem[], key: SortKey): FileItem[] {
 }
 
 // ─── Lookups ─────────────────────────────────────────────────────────────────
-function findItem(id: string): FileItem | undefined {
-  for (const root of FILESYSTEM.home) {
-    if (root.id === id) return root;
-    const nested = root.children?.find((child) => child.id === id);
-    if (nested) return nested;
+/** Every item, at any depth. */
+const everything = (items: FileItem[]): FileItem[] => items.flatMap((item) => [item, ...everything(item.children ?? [])]);
+const findItem = (id: string): FileItem | undefined => everything(FILESYSTEM.home).find((item) => item.id === id);
+
+/** The folders from home down to an item, for jumping straight to it. */
+function pathTo(id: string, items: FileItem[] = FILESYSTEM.home, trail: string[] = ["home"]): string[] | undefined {
+  if (id === "home") return trail;
+  for (const item of items) {
+    if (item.id === id) return [...trail, id];
+    const found = item.children && pathTo(id, item.children, [...trail, item.id]);
+    if (found) return found;
   }
 }
 
@@ -276,10 +335,11 @@ export default function FinderWindow() {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [preview, setPreview] = useState<FileItem | null>(null);
   const location = pathStack[pathStack.length - 1];
   const searching = search.trim().length > 0;
 
-  const goTo = (stack: string[]) => { setPathStack(stack); setSelected(null); };
+  const goTo = (stack: string[]) => { setPathStack(stack); setSelected(null); setPreview(null); };
   /** Opening a folder starts a new branch of history, so Forward is cleared. */
   const visit = (stack: string[]) => {
     if (stack.join("/") === pathStack.join("/")) return;
@@ -298,15 +358,38 @@ export default function FinderWindow() {
     setHistory((current) => ({ back: [...current.back, pathStack], forward: current.forward.slice(1) }));
     goTo(next);
   };
-  // Phones: Back goes back a folder at a time, then leaves the app.
+  // Phones: Back closes Quick Look, then goes back a folder at a time, then leaves the app.
   usePhoneBack(mobile ? history.back.length : 0, goBack, BACK_LEVEL.page);
+  usePhoneBack(mobile && preview !== null, () => setPreview(null), BACK_LEVEL.page);
 
-  const openItem = (item: FileItem) => { if (item.kind === "folder") visit([...pathStack, item.id]); };
-  const sidebarClick = (item: SidebarItem) => visit(item.parent === "home" ? ["home", item.id] : ["home"]);
+  // Escape closes Quick Look, as in the real Finder.
+  useEffect(() => {
+    if (!preview) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setPreview(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [preview]);
+
+  const openItem = (item: FileItem) => {
+    if (item.kind === "folder") {
+      // From search results, go by the folder's real path.
+      setSearch("");
+      visit(searching ? pathTo(item.id) ?? pathStack : [...pathStack, item.id]);
+    } else if (item.text) {
+      setPreview(item);
+    } else if (item.href) {
+      window.open(item.href, "_blank", "noopener,noreferrer");
+    }
+  };
+  // Phones open things with a tap, like the Files app; elsewhere a click selects and a double-click opens.
+  const openers = (item: FileItem) => mobile
+    ? { onClick: () => openItem(item) }
+    : { onClick: () => setSelected(item.id), onDoubleClick: () => openItem(item) };
+  const sidebarClick = (item: SidebarItem) => visit(pathTo(item.id) ?? ["home"]);
 
   const items = sortBy(
     searching
-      ? FILESYSTEM.home.flatMap((item) => [item, ...(item.children ?? [])]).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+      ? everything(FILESYSTEM.home).filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
       : childrenOf(location),
     sortKey,
   );
@@ -362,8 +445,8 @@ export default function FinderWindow() {
   const renderIcons = () => (
     <div className="finder-grid">
       {items.map((item) => (
-        <button key={item.id} type="button" className={`finder-icon${selected === item.id ? " is-selected" : ""}`}
-          onClick={() => setSelected(item.id)} onDoubleClick={() => openItem(item)}>
+        <button key={item.id} type="button" className={`finder-icon${selected === item.id ? " is-selected" : ""}`} {...openers(item)}
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); openItem(item); } }}>
           <span className="finder-icon-image"><FileIcon item={item} size={56} /></span>
           <span className="finder-icon-label">{item.name}</span>
         </button>
@@ -382,8 +465,7 @@ export default function FinderWindow() {
         ))}
       </div>
       {items.map((item) => (
-        <div key={item.id} role="row" className={`finder-list-row${selected === item.id ? " is-selected" : ""}`}
-          onClick={() => setSelected(item.id)} onDoubleClick={() => openItem(item)}>
+        <div key={item.id} role="row" className={`finder-list-row${selected === item.id ? " is-selected" : ""}`} {...openers(item)}>
           <span className="finder-list-name" role="cell"><FileIcon item={item} size={18} /><span>{item.name}</span></span>
           <span role="cell">{item.date}</span>
           <span role="cell">{item.size ?? "--"}</span>
@@ -409,7 +491,8 @@ export default function FinderWindow() {
                   if (item.kind === "folder") { visit([...pathStack.slice(0, columnIndex + 1), item.id]); return; }
                   visit(pathStack.slice(0, columnIndex + 1));
                   setSelected(item.id);
-                }}>
+                }}
+                onDoubleClick={() => { if (item.kind !== "folder") openItem(item); }}>
                 <FileIcon item={item} size={16} />
                 <span>{item.name}</span>
                 {item.kind === "folder" && <ChevronRight size={13} strokeWidth={2.4} className="finder-column-chevron" />}
@@ -428,6 +511,20 @@ export default function FinderWindow() {
         : columns ? renderColumns()
           : viewMode === "list" ? renderList()
             : renderIcons()}
+    </div>
+  );
+
+  // ── Quick Look ────────────────────────────────────────────────────────────
+  const quickLook = preview && (
+    <div className="finder-quicklook" onClick={(event) => { if (event.target === event.currentTarget) setPreview(null); }}>
+      <div className="finder-quicklook-panel" role="dialog" aria-label={preview.name}>
+        <header>
+          <button type="button" onClick={() => setPreview(null)} aria-label="Close Quick Look" autoFocus><X size={14} strokeWidth={2.4} /></button>
+          <strong>{preview.name}</strong>
+          {preview.href && <a href={preview.href} target="_blank" rel="noreferrer">Open <ExternalLink size={12} aria-hidden="true" /></a>}
+        </header>
+        <p>{preview.text}</p>
+      </div>
     </div>
   );
 
@@ -450,7 +547,7 @@ export default function FinderWindow() {
         <WindowTitlebar title={searching ? "Search" : labelFor(location)} />
         <div className="finder is-mobile">
           {toolbar}
-          <div className="finder-main">{content}</div>
+          <div className="finder-main">{content}{quickLook}</div>
         </div>
       </>
     );
@@ -464,6 +561,7 @@ export default function FinderWindow() {
         <div className="finder-main">
           {content}
           {pathbar}
+          {quickLook}
         </div>
       </div>
     </>
