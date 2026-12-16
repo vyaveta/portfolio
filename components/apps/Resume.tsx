@@ -1,14 +1,22 @@
 "use client";
 
-import { Download, Eye } from "lucide-react";
-import { WindowTitlebar } from "@/components/window-manager/window";
+import { Download, Eye, Play } from "lucide-react";
+import { WindowTitlebar, useOpenApp } from "@/components/window-manager/window";
+import { requestVideo } from "@/lib/player";
 import { PROFILE, displayPhone } from "@/constants/profile";
 import { EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
+import { videoForProject } from "@/constants/videos";
 
 const external = { target: "_blank", rel: "noreferrer" } as const;
 
 /** The résumé laid out as a page, like a PDF open in Preview, with the PDF itself one click away. */
 export default function Resume() {
+  const openApp = useOpenApp();
+  const watch = (videoId: string) => {
+    requestVideo(videoId);
+    openApp("player");
+  };
+
   return (
     <>
       <WindowTitlebar title="Resume" />
@@ -69,16 +77,26 @@ export default function Resume() {
 
           <section>
             <h2>Projects</h2>
-            {PROJECTS.map((project) => (
-              <div key={project.id} className="resume-entry">
-                <div className="resume-entry-line">
-                  <h3>{project.name}</h3>
-                  <a href={project.url} {...external} aria-label={`${project.name}: ${project.link}`}>{project.link}</a>
+            {PROJECTS.map((project) => {
+              const video = videoForProject(project.id);
+              return (
+                <div key={project.id} className="resume-entry">
+                  <div className="resume-entry-line">
+                    <h3>{project.name}</h3>
+                    <span className="resume-entry-links">
+                      {video && (
+                        <button type="button" className="resume-watch" onClick={() => watch(video.id)}>
+                          <Play size={11} fill="currentColor" strokeWidth={0} aria-hidden="true" />Watch intro
+                        </button>
+                      )}
+                      <a href={project.url} {...external} aria-label={`${project.name}: ${project.link}`}>{project.link}</a>
+                    </span>
+                  </div>
+                  <p>{project.summary}</p>
+                  <p className="resume-muted">{project.tech.join(" · ")}</p>
                 </div>
-                <p>{project.summary}</p>
-                <p className="resume-muted">{project.tech.join(" · ")}</p>
-              </div>
-            ))}
+              );
+            })}
           </section>
 
           <section>

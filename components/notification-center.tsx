@@ -133,7 +133,7 @@ export default function NotificationCenter({ show, notifications, onClose, onCle
         )}
 
         <section className="nc-widgets" aria-label="Widgets">
-          <CalendarWidget compact />
+          <CalendarWidget compact onOpen={onOpenApp && (() => onOpenApp("calendar"))} />
           <WeatherWidget compact />
           <ClockWidget compact />
           <BatteryWidget compact />

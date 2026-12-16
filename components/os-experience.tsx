@@ -14,6 +14,7 @@ import {
   cancelTimer, lapStopwatch, newAlarm, pauseTimer, resetStopwatch, resumeTimer, saveAlarm, startStopwatch, startTimer, stopStopwatch,
   toggleAlarm, type Ringing,
 } from "@/lib/clock";
+import { deleteEvent, getCalendarState, saveEvent, setCalendarShown } from "@/lib/calendar";
 import type { SiriAction } from "@/lib/siri";
 import DesktopWelcome from "@/components/desktop-welcome";
 import DesktopWidgets from "@/components/widgets/desktop-widgets";
@@ -26,6 +27,7 @@ import { MobileWindow } from "@/components/window-manager/window";
 import { PhoneHome, PhoneIslandAlert, PhoneLockScreen, PhoneSearch, PhoneStatusBar, phoneTone } from "@/components/phone";
 import { PhoneControlCenter, PhoneNotificationCenter } from "@/components/phone-panels";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { requestVideo } from "@/lib/player";
 import { getSettings, getWallpaper, updateSettings, useIsDark, useSettings } from "@/lib/settings";
 import { DESKTOP_APPS, LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
@@ -41,8 +43,10 @@ const LAUNCH_MESSAGES: Partial<Record<AppId, string>> = {
   terminal: "Type `help` to see what I work with.",
   spotify: "What I listen to while coding.",
   notes: "Ideas, learning notes and plans.",
+  calendar: "My career, the holidays, and whatever you add. Press N for a new event.",
   calculator: "Ready for some quick maths.",
   clock: "Alarms, timers and a stopwatch. Alarms ring even with Clock closed.",
+  player: "Watch the Clock-Work Studio intro.",
   "system-settings": "Change the wallpaper, appearance and Dock.",
 };
 
@@ -226,6 +230,7 @@ function Os() {
     setSpotlight(false);
     setLaunchpad(false);
     setPanel(null);
+    wm.setMissionControl(false);
     setContextMenu((current) => ({ ...current, show: false }));
   };
 
@@ -233,6 +238,8 @@ function Os() {
     closeOverlays();
     if (appId === "launchpad") { setLaunchpad(true); return; }
     if (appId === "siri") { setSiri(true); return; }
+    // Mission Control shows the windows, which a phone doesn't have.
+    if (appId === "mission-control") { if (!isMobile) wm.setMissionControl(true); return; }
     const app = getApp(appId);
     if (!app || app.system) return;
     // GitHub and LinkedIn are links, not windows.
@@ -250,8 +257,22 @@ function Os() {
     if (screen !== "desktop") return;
     const keydown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.code === "Space") { event.preventDefault(); setSpotlight(true); }
-      if (event.key === "Escape") { setSpotlight(false); setLaunchpad(false); setPanel(null); }
+      if (event.key === "Escape") { setSpotlight(false); setLaunchpad(false); setPanel(null); wm.setMissionControl(false); }
       if (event.key === "F4") { event.preventDefault(); setLaunchpad((open) => !open); }
+      // F3, or Ctrl+↑ (but not while typing, where it moves the cursor): Mission Control.
+      const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true']");
+      if (event.key === "F3" || (event.key === "ArrowUp" && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !typing)) {
+        event.preventDefault();
+        setSpotlight(false); setLaunchpad(false); setPanel(null);
+        wm.setMissionControl(!wm.missionControl);
+      }
+      // Ctrl+← / Ctrl+→ (not while typing, where they move the cursor a word): the desktop before or after this one.
+      // On a Mac the system keeps these for its own desktops, so the Window menu and Mission Control do it too.
+      if (!isMobile && !typing && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        setSpotlight(false); setLaunchpad(false); setPanel(null);
+        wm.switchDesktop(wm.desktop + (event.key === "ArrowRight" ? 1 : -1));
+      }
       if (event.altKey && event.code === "Space") { event.preventDefault(); setSiri((open) => !open); }
       if (event.key === "F11") {
         event.preventDefault();
@@ -265,15 +286,15 @@ function Os() {
         if (event.code === "KeyW" && focused) { event.preventDefault(); wm.closeWindow(focused.id); }
         if (event.code === "KeyM" && focused) { event.preventDefault(); wm.minimizeWindow(focused.id); }
         if (event.code === "Backquote") {
-          // Cycle: bring the bottom-most visible window to the front.
-          const next = wm.windows.find((item) => !item.minimized && item.id !== focused?.id);
+          // Cycle: bring the bottom-most visible window to the front (of this desktop: the others are out of sight).
+          const next = wm.windows.find((item) => item.desktop === wm.desktop && !item.minimized && item.id !== focused?.id);
           if (next) { event.preventDefault(); wm.focusWindow(next.id); }
         }
       }
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [screen, wm]);
+  }, [screen, wm, isMobile]);
 
   const beginBoot = () => {
     if (wakeOnly) { setScreen("login"); setWakeOnly(false); return; }
@@ -304,12 +325,30 @@ function Os() {
       case "open-app": {
         const app = getApp(action.appId);
         if (!app) return;
+        if (app.id === "mission-control") { setSiri(false); if (!isMobile) wm.setMissionControl(true); return; }
         if (app.url) { window.open(app.url, "_blank", "noopener,noreferrer"); return; }
         if (isMobile) { setSiri(false); setMobileApp(app); return; }
         wm.openApp(action.appId);
         return;
       }
       case "settings": updateSettings(action.patch); return;
+      case "desktop":
+        // Siri closes first, so the desktops are seen sliding past rather than behind her panel.
+        if (isMobile) return;
+        setSiri(false);
+        if (action.op === "new") wm.addDesktop(true);
+        else wm.switchDesktop(action.to - 1);
+        return;
+      case "play-video": {
+        // The player picks the request up when it opens (or right away if it's already open). Siri closes first,
+        // because its backdrop would sit on top of the player.
+        requestVideo(action.videoId, { at: action.at, autoplay: action.autoplay });
+        setSiri(false);
+        const player = getApp("player");
+        if (isMobile && player) setMobileApp(player);
+        else wm.openApp("player");
+        return;
+      }
       case "open-url":
         // Email and phone links hand over to the mail or phone app; web links open in a new tab.
         if (/^(mailto|tel):/.test(action.url)) window.location.href = action.url;
@@ -328,6 +367,12 @@ function Os() {
         return;
       case "stopwatch":
         ({ start: startStopwatch, stop: stopStopwatch, lap: lapStopwatch, reset: resetStopwatch })[action.op]();
+        return;
+      case "calendar":
+        if (action.op === "remove") { deleteEvent(action.id); return; }
+        saveEvent(action.event);
+        // An event on a calendar that's switched off would be added out of sight.
+        if (getCalendarState().hidden.includes(action.event.calendar)) setCalendarShown(action.event.calendar, true);
         return;
     }
   };
@@ -390,8 +435,8 @@ function Os() {
                 onForceQuit={() => { if (wm.focusedWindow) wm.closeWindow(wm.focusedWindow.id); }}
               />
               <DesktopWelcome />
-              {settings.showWidgets && <DesktopWidgets />}
-              {settings.showDesktopIcons && <DesktopIcons apps={DESKTOP_APPS} onOpen={(id) => launch(id as AppId)} />}
+              {settings.showWidgets && <DesktopWidgets onOpenApp={(id) => launch(id)} />}
+              {settings.showDesktopIcons && <DesktopIcons apps={DESKTOP_APPS} onOpen={(id) => launch(id as AppId)} onPlay={(videoId) => { requestVideo(videoId); launch("player"); }} />}
               <WindowLayer />
               <Dock onLaunch={launch} />
               {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}

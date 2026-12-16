@@ -5,6 +5,9 @@ import "./globals.css";
 import "./macosstyle.css";
 import "./windows.css";
 import "./phone.css";
+import "./player.css";
+import "./mission-control.css";
+import "./calendar.css";
 
 // SF Pro only exists on Apple devices; Inter is the closest open fallback everywhere else.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });

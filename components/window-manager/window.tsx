@@ -53,6 +53,14 @@ export function useWindow() {
   return context;
 }
 
+/** Opens another app from inside one: a window on the laptop, and on a phone the app that takes this one's
+ *  place, as in iOS. */
+export function useOpenApp(): (appId: AppId) => void {
+  const { openApp } = useWindowManager();
+  const { switchToApp } = useWindow();
+  return switchToApp ?? openApp;
+}
+
 const NO_DRAG = "button, input, select, textarea, a, [contenteditable='true'], [data-no-drag]";
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

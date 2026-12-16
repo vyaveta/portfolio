@@ -4,10 +4,12 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, ExternalLink, LayoutGrid, List, Search, X } from "lucide-react";
 import { PullDownButton, type PopUpItem } from "@/components/popup-button";
-import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
+import { WindowTitlebar, useOpenApp, useWindow } from "@/components/window-manager/window";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { requestVideo } from "@/lib/player";
 import { PROFILE, shortUrl } from "@/constants/profile";
 import { PROJECTS, SUMMARY, type ResumeProject } from "@/constants/resume";
+import { VIDEOS, videoForProject, type VideoItem } from "@/constants/videos";
 
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -28,6 +30,9 @@ interface FileItem {
   href?: string;
   /** Opening the file shows this text in Quick Look (with a link to `href`, if it has one). */
   text?: string;
+  /** A video file: opening it plays this video in the Player, and its icon is a thumbnail of this picture. */
+  video?: string;
+  thumbnail?: string;
 }
 
 
@@ -38,21 +43,30 @@ const LINK_ICONS: Record<ResumeProject["link"], string> = {
   "LinkedIn Post": "/img/icons/linkedin.svg",
 };
 
-/** One folder per project on the résumé: a README and the link. */
-const projectFolders: FileItem[] = PROJECTS.map((project) => ({
-  id: `project-${project.id}`,
-  name: project.name,
-  kind: "folder",
-  date: "Today",
-  icon: "/img/icons/folder-generic.png",
-  children: [
-    {
-      id: `${project.id}-readme`, name: "README.md", kind: "file", ext: "md", size: "1 KB", date: "Today", icon: "/images/txt.png", href: project.url,
-      text: `# ${project.name}\n\n${project.summary}\n\nBuilt with: ${project.tech.join(", ")}\n\n${project.link}: ${project.url}`,
-    },
-    { id: `${project.id}-link`, name: project.link, kind: "file", ext: "webloc", size: "1 KB", date: "Today", icon: LINK_ICONS[project.link], href: project.url },
-  ],
-}));
+/** A video as a file: it opens in the Player. */
+const videoFile = (video: VideoItem, scope: string): FileItem => ({
+  id: `${scope}-${video.id}`, name: video.fileName, kind: "file", ext: "mp4", size: video.size, date: "Today", icon: video.poster, video: video.id, thumbnail: video.poster,
+});
+
+/** One folder per project on the résumé: a README, the link and, where there is one, the project's video. */
+const projectFolders: FileItem[] = PROJECTS.map((project) => {
+  const video = videoForProject(project.id);
+  return {
+    id: `project-${project.id}`,
+    name: project.name,
+    kind: "folder",
+    date: "Today",
+    icon: "/img/icons/folder-generic.png",
+    children: [
+      {
+        id: `${project.id}-readme`, name: "README.md", kind: "file", ext: "md", size: "1 KB", date: "Today", icon: "/images/txt.png", href: project.url,
+        text: `# ${project.name}\n\n${project.summary}\n\nBuilt with: ${project.tech.join(", ")}\n\n${project.link}: ${project.url}`,
+      },
+      { id: `${project.id}-link`, name: project.link, kind: "file", ext: "webloc", size: "1 KB", date: "Today", icon: LINK_ICONS[project.link], href: project.url },
+      ...(video ? [videoFile(video, project.id)] : []),
+    ],
+  };
+});
 
 const FILESYSTEM: Record<string, FileItem[]> = {
   home: [
@@ -91,7 +105,7 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       icon: "/img/icons/folder-generic.png",
       color: "#F5A623",
       children: [
-        { id: "resume", name: "Resume.pdf", kind: "file", ext: "pdf", size: "102 KB", date: "Dec 14", icon: "/images/pdf.png", href: PROFILE.resume },
+        { id: "resume", name: "Resume.pdf", kind: "file", ext: "pdf", size: "102 KB", date: "Dec 14", icon: "/img/icons/pdf-file.svg", href: PROFILE.resume },
       ],
     },
     {
@@ -116,6 +130,15 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       children: [
         { id: "avatar", name: "avatar.png", kind: "file", ext: "png", size: "120 KB", date: "May 28", icon: "/images/image.png" },
       ],
+    },
+    {
+      id: "movies",
+      name: "Movies",
+      kind: "folder",
+      date: "Today",
+      icon: "/img/icons/sf-icons/movies-folder.svg",
+      color: "#5E5CE6",
+      children: VIDEOS.map((video) => videoFile(video, "movies")),
     },
     {
       id: "music",
@@ -169,6 +192,7 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
       { id: "documents", label: "Documents", icon: "/images/folder.png", parent: "home" },
       { id: "downloads", label: "Downloads", icon: "/img/icons/sf-icons/download.svg", parent: "home" },
       { id: "pictures", label: "Pictures", icon: "/images/image.png", parent: "home" },
+      { id: "movies", label: "Movies", icon: "/img/icons/sf-icons/movies-folder.svg", parent: "home" },
     ],
   },
   {
@@ -199,6 +223,16 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
 
 // ─── File Icon Component ──────────────────────────────────────────────────────
 const FileIcon = ({ item, size = 56 }: { item: FileItem; size?: number }) => {
+  // A video wears a thumbnail of its picture, as in the real Finder.
+  if (item.thumbnail) {
+    const width = Math.round(size * 1.2);
+    return (
+      <span className="finder-thumb" style={{ width }}>
+        <Image src={item.thumbnail} alt={item.name} width={width} height={Math.round((width * 9) / 16)} draggable={false} />
+      </span>
+    );
+  }
+
   // Link files wear the icon of where they go.
   if (item.ext === "webloc") {
     return <Image src={item.icon} alt={item.name} width={size} height={size} style={{ display: "inline-block", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.1))", objectFit: "contain" }} />;
@@ -257,7 +291,7 @@ const SORT_ITEMS: PopUpItem[] = [
 
 const KINDS: Record<string, string> = {
   pdf: "PDF Document", md: "Markdown Document", txt: "Plain Text", docx: "Word Document", zip: "ZIP Archive",
-  jpg: "JPEG Image", jpeg: "JPEG Image", png: "PNG Image", mp3: "MP3 Audio", wav: "WAV Audio", webloc: "Web Internet Location",
+  jpg: "JPEG Image", jpeg: "JPEG Image", png: "PNG Image", mp3: "MP3 Audio", wav: "WAV Audio", mp4: "MPEG-4 Movie", webloc: "Web Internet Location",
 };
 
 const kindLabel = (item: FileItem) => item.kind === "folder" ? "Folder" : KINDS[item.ext ?? ""] ?? "Document";
@@ -329,6 +363,7 @@ const LIST_COLUMNS: { key: SortKey; label: string }[] = [
 export default function FinderWindow() {
   // Phones get a simpler Finder: no sidebar (the home folder lists every location) and a trimmed toolbar.
   const { mobile } = useWindow();
+  const openApp = useOpenApp();
   const [pathStack, setPathStack] = useState<string[]>(["home"]);
   const [history, setHistory] = useState<{ back: string[][]; forward: string[][] }>({ back: [], forward: [] });
   const [viewMode, setViewMode] = useState<ViewMode>("icons");
@@ -375,6 +410,10 @@ export default function FinderWindow() {
       // From search results, go by the folder's real path.
       setSearch("");
       visit(searching ? pathTo(item.id) ?? pathStack : [...pathStack, item.id]);
+    } else if (item.video) {
+      // Videos open in the Player, which starts them as it opens.
+      requestVideo(item.video);
+      openApp("player");
     } else if (item.text) {
       setPreview(item);
     } else if (item.href) {
