@@ -307,6 +307,8 @@ function DesktopDockPanel() {
         <Row label="Close window"><kbd>⌥ W</kbd></Row>
         <Row label="Minimize window"><kbd>⌥ M</kbd></Row>
         <Row label="Cycle through windows"><kbd>⌥ `</kbd></Row>
+        <Row label="Mission Control"><kbd>F3</kbd></Row>
+        <Row label="Switch desktops"><kbd>⌃ ← →</kbd></Row>
         <Row label="Spotlight"><kbd>⌘ Space</kbd></Row>
         <Row label="Launchpad"><kbd>F4</kbd></Row>
       </Section>

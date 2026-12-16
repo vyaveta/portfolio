@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import {
   AudioLines,
   Clock,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { TRACKS, type Track } from "@/constants/music";
+import { announcePlayback, usePauseWhenOthersPlay } from "@/lib/player";
 import { useSettings } from "@/lib/settings";
 
 type View = "recent" | "songs" | "albums";
@@ -89,6 +90,10 @@ export default function Music() {
     if (audioRef.current) audioRef.current.volume = volume * (systemVolume / 100);
   }, [volume, systemVolume]);
 
+  // A video starting in the Player pauses the song, as the Now Playing control on a Mac would.
+  const pauseForOthers = useCallback(() => audioRef.current?.pause(), []);
+  usePauseWhenOthersPlay("music", pauseForOthers);
+
   const play = (track: Track) => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -144,7 +149,7 @@ export default function Music() {
       <audio
         ref={audioRef}
         preload="none"
-        onPlay={() => setPlaying(true)}
+        onPlay={() => { setPlaying(true); announcePlayback("music"); }}
         onPause={() => setPlaying(false)}
         onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
         onEnded={onEnded}

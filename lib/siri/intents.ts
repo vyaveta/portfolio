@@ -1,38 +1,29 @@
-// Everything Siri can do, one intent each. Every intent scores how well a question fits (0–1), and the
-// best score answers (see ./index.ts). To teach Siri something new, add an intent here.
+// What Siri can do around the desktop, one intent each: small talk, apps, settings, the clock and maths. Every
+// intent scores how well a question fits (0–1), and the best score answers (see ./index.ts). The intents about
+// Adwaith, his work and the intro video are in ./about.ts, and the ones for the Calendar in ./calendar.ts. To teach
+// Siri something new, add an intent.
 
 import { APPS, getApp, type AppId } from "@/constants/apps";
-import { PROFILE } from "@/constants/profile";
+import { MAX_DESKTOPS, desktopInfo } from "@/lib/desktops";
 import { ACCENT_COLORS, WALLPAPERS, getSettings } from "@/lib/settings";
-import { CITIES, formatClockTime, getClockState, repeatSummary, stopwatchElapsed, timerLeft } from "@/lib/clock";
+import { formatClockTime, getClockState, repeatSummary, stopwatchElapsed, timerLeft } from "@/lib/clock";
+import { ABOUT_INTENTS } from "./about";
+import { CALENDAR_INTENTS } from "./calendar";
 import { calculate, formatNumber } from "./math";
-import {
-  contact, contactSummary, currentlyLearning, describeProject, education, experience, experienceHighlights,
-  findProject, findTech, focus, introduction, listJoin, projects, skillGroups,
-} from "./knowledge";
+import { listJoin } from "./knowledge";
+import { has, hasExact, isFollowUp, isOpen, isShort, startsWith } from "./match";
+import { STARTER_SUGGESTIONS } from "./suggestions";
 import { describeDuration, parseClockTime, parseDuration, parseRepeatDays, sameWord } from "./text";
-import type { Intent, Memory, Query, SiriAction, SiriReply } from "./types";
+import type { Intent, Memory, Query, SiriReply } from "./types";
+import { findZone, now, timeIn, timeText } from "./zones";
+
+export { STARTER_SUGGESTIONS };
 
 // ─── Matching helpers ────────────────────────────────────────────────────────
-/** Any of the words or phrases, forgiving a typo in longer words ("calender", "brigthness"). */
-const has = (q: Query, ...terms: string[]) =>
-  terms.some((term) => (term.includes(" ") ? ` ${q.text} `.includes(` ${term} `) : q.words.some((word) => sameWord(word, term))));
-/** Exact words only, for short or easily confused ones ("on", "time" vs "timer", "lock" vs "clock"). */
-const hasExact = (q: Query, ...terms: string[]) =>
-  terms.some((term) => (term.includes(" ") ? ` ${q.text} ` : ` ${q.words.join(" ")} `).includes(` ${term} `));
-const startsWith = (q: Query, pattern: RegExp) => pattern.test(q.text);
-
-const COMMAND_VERBS = ["open", "launch", "start", "run", "show", "bring up", "go to", "take me to", "pull up", "load"];
-const isOpen = (q: Query) => hasExact(q, ...COMMAND_VERBS);
 const OFF_WORDS = ["off", "disable", "deactivate", "stop", "hide", "remove", "no"];
 const turnsOff = (q: Query) => hasExact(q, ...OFF_WORDS) || has(q, "disable", "deactivate");
 const turnsOn = (q: Query) => hasExact(q, "on", "enable", "activate", "show", "start");
-const isShort = (q: Query, max = 3) => q.words.length <= max;
-/** A follow-up that names something new: "and in London?", "what about Docker?", "how about the netflix one". */
-const isFollowUp = (q: Query) => startsWith(q, /^(and|what about|how about|ok and|also)\b/) || isShort(q, 3);
 
-const now = () => new Date();
-const timeText = (date: Date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // ─── Apps ────────────────────────────────────────────────────────────────────
 const APP_ALIASES: Record<string, AppId> = {
@@ -42,6 +33,7 @@ const APP_ALIASES: Record<string, AppId> = {
   "apple music": "music", songs: "music", itunes: "music", calc: "calculator", alarm: "clock", alarms: "clock", timer: "clock",
   stopwatch: "clock", "world clock": "clock", linked: "linkedin", "linked in": "linkedin", git: "github", contacts: "contact",
   "address book": "contact", resume: "resume", "app store": "app-store", "appstore": "app-store",
+  "all windows": "mission-control", "window overview": "mission-control", "show windows": "mission-control", expose: "mission-control", exposé: "mission-control",
 };
 
 /** The app a question mentions: by alias, name or label, forgiving typos ("calculater", "notse"). */
@@ -55,6 +47,23 @@ function findApp(q: Query): AppId | null {
   }
   return null;
 }
+
+/** True on a phone, which has one app open at a time: no windows to overview and no desktops to switch between. */
+const onPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 700px)").matches;
+
+// ─── Desktops (Spaces) ───────────────────────────────────────────────────────
+// "new desktop", "go to desktop 2", "next desktop", "which desktop am I on?". Worded narrowly on purpose: the word
+// "desktop" also turns up in questions about the wallpaper, the icons and "what's new on the desktop".
+// ("open desktop 2" goes to it, so "open" only counts with "new" or "another".)
+const NEW_DESKTOP = /\b(?:(?:new|another|extra)\s+(?:desktop|space)|(?:add|create|make)\s+(?:a\s+|an\s+|one\s+)?(?:desktop|space))\b/;
+const RELATIVE_DESKTOP = /\b(next|previous|prev|last|first)\s+(?:desktop|space)\b|\b(?:desktop|space)\s+(?:to the\s+)?(left|right)\b/;
+const NUMBERED_DESKTOP = /\b(?:desktop|space)\s*(\d)\b/;
+const ASKS_DESKTOP = /\b(?:which|what)\s+(?:desktop|space)\b|\bhow many\s+(?:desktops|spaces)\b/;
+const aboutDesktops = (q: Query) =>
+  !has(q, "wallpaper", "background", "picture", "icons", "widgets") &&
+  (NEW_DESKTOP.test(q.text) || RELATIVE_DESKTOP.test(q.text) || NUMBERED_DESKTOP.test(q.text) || ASKS_DESKTOP.test(q.text));
+
+const countDesktops = (count: number) => (count === 1 ? "There's only one desktop" : `There are only ${count} desktops`);
 
 // ─── Small talk ──────────────────────────────────────────────────────────────
 const JOKES = [
@@ -74,62 +83,18 @@ const nextJoke = (): SiriReply => {
   return { text: JOKES[jokeIndex], suggestions: ["Another one", "Who is Adwaith?"] };
 };
 
-export const STARTER_SUGGESTIONS = ["Who is Adwaith?", "What are his skills?", "Set a timer for 5 minutes", "What time is it in London?"];
 
 const HELP_TEXT = [
   "Here's some of what I can do:",
   "• About Adwaith: “What are his skills?”, “Does he know Redux?”, “Tell me about the Netflix clone”, “Email him”",
   "• Apps: “Open Notes”, “Show me his GitHub”",
+  "• Windows: “Show all windows”, “New desktop”, “Go to desktop 2”",
   "• Settings: “Dark mode”, “Volume 40%”, “Make the Dock bigger”, “Purple accent”, “Next wallpaper”",
   "• Clock: “Set a timer for 10 minutes”, “Wake me up at 7am on weekdays”, “Start the stopwatch”, “Time in Tokyo”",
+  "• Calendar: “What's on my calendar tomorrow?”, “When's my next event?”, “Add lunch with Sam tomorrow at noon to my calendar”, “Undo that”",
   "• Maths: “What's 15% of 240?”",
   "You can chain commands too: “Dark mode and open Notes”.",
 ].join("\n");
-
-// ─── Cities for world time ───────────────────────────────────────────────────
-const ZONE_ALIASES: Record<string, string> = {
-  india: "Asia/Kolkata", kerala: "Asia/Kolkata", kochi: "Asia/Kolkata", cochin: "Asia/Kolkata", bangalore: "Asia/Kolkata",
-  bengaluru: "Asia/Kolkata", mumbai: "Asia/Kolkata", delhi: "Asia/Kolkata", chennai: "Asia/Kolkata", hyderabad: "Asia/Kolkata",
-  usa: "America/New_York", "new york": "America/New_York", nyc: "America/New_York", "united states": "America/New_York",
-  california: "America/Los_Angeles", "san francisco": "America/Los_Angeles", "los angeles": "America/Los_Angeles",
-  "silicon valley": "America/Los_Angeles", seattle: "America/Los_Angeles", cupertino: "America/Los_Angeles",
-  uk: "Europe/London", england: "Europe/London", london: "Europe/London", "united kingdom": "Europe/London",
-  japan: "Asia/Tokyo", tokyo: "Asia/Tokyo", germany: "Europe/Berlin", berlin: "Europe/Berlin", france: "Europe/Paris",
-  paris: "Europe/Paris", uae: "Asia/Dubai", dubai: "Asia/Dubai", australia: "Australia/Sydney", sydney: "Australia/Sydney",
-  singapore: "Asia/Singapore", canada: "America/Toronto", toronto: "America/Toronto", brazil: "America/Sao_Paulo",
-  "sao paulo": "America/Sao_Paulo", "new zealand": "Pacific/Auckland", auckland: "Pacific/Auckland", china: "Asia/Shanghai",
-  beijing: "Asia/Shanghai", shanghai: "Asia/Shanghai", korea: "Asia/Seoul", seoul: "Asia/Seoul", "hong kong": "Asia/Hong_Kong",
-  chicago: "America/Chicago", texas: "America/Chicago", russia: "Europe/Moscow", moscow: "Europe/Moscow", italy: "Europe/Rome",
-  rome: "Europe/Rome", spain: "Europe/Madrid", madrid: "Europe/Madrid", netherlands: "Europe/Amsterdam", amsterdam: "Europe/Amsterdam",
-  qatar: "Asia/Qatar", doha: "Asia/Qatar", "saudi arabia": "Asia/Riyadh", riyadh: "Asia/Riyadh", indonesia: "Asia/Jakarta",
-  jakarta: "Asia/Jakarta", philippines: "Asia/Manila", manila: "Asia/Manila", pakistan: "Asia/Karachi", "sri lanka": "Asia/Colombo",
-  nepal: "Asia/Kathmandu", bangladesh: "Asia/Dhaka", egypt: "Africa/Cairo", nigeria: "Africa/Lagos", kenya: "Africa/Nairobi",
-  "south africa": "Africa/Johannesburg", mexico: "America/Mexico_City", argentina: "America/Argentina/Buenos_Aires",
-};
-
-function findZone(q: Query): { zone: string; name: string } | null {
-  const text = ` ${q.text} `;
-  const entries = Object.entries(ZONE_ALIASES).sort(([a], [b]) => b.length - a.length);
-  for (const [alias, zone] of entries) {
-    if (text.includes(` ${alias} `)) return { zone, name: alias.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/^(Usa|Uk|Uae|Nyc)$/, (word) => word.toUpperCase()) };
-  }
-  for (const city of CITIES) if (q.words.some((word) => sameWord(word, city.name.toLowerCase()))) return { zone: city.zone, name: city.name };
-  return null;
-}
-
-function timeIn(zone: string) {
-  const at = now();
-  const there = new Date(at.toLocaleString("en-US", { timeZone: zone }));
-  const here = new Date(at.toLocaleString("en-US"));
-  const diff = Math.round((there.getTime() - here.getTime()) / 60_000);
-  const dayDiff = Math.round((new Date(there).setHours(0, 0, 0, 0) - new Date(here).setHours(0, 0, 0, 0)) / 86_400_000);
-  const hours = Math.floor(Math.abs(diff) / 60);
-  const minutes = Math.abs(diff) % 60;
-  const gap = [hours && `${hours} hour${hours === 1 ? "" : "s"}`, minutes && `${minutes} minutes`].filter(Boolean).join(" ");
-  const relation = diff === 0 ? "the same as your time" : `${gap} ${diff > 0 ? "ahead of" : "behind"} you`;
-  const day = dayDiff > 0 ? " tomorrow" : dayDiff < 0 ? " yesterday" : "";
-  return { time: timeText(there), day, relation };
-}
 
 // ─── Settings helpers ────────────────────────────────────────────────────────
 type Toggle = NonNullable<Memory["toggle"]>;
@@ -184,7 +149,7 @@ function whenAlarmRings(hour: number, minute: number, days: number[]) {
 }
 
 // ─── Intents ─────────────────────────────────────────────────────────────────
-export const INTENTS: Intent[] = [
+export const ASSISTANT_INTENTS: Intent[] = [
   // Small talk
   {
     id: "greeting",
@@ -302,6 +267,10 @@ export const INTENTS: Intent[] = [
       const appId = findApp(q)!;
       const app = getApp(appId)!;
       m.link = undefined;
+      // Mission Control arranges windows, and a phone shows one app at a time.
+      if (app.desktopOnly && onPhone()) {
+        return { text: `${app.name} is for the laptop view: it shows all the open windows, and a phone only has one app open at a time.` };
+      }
       if (app.url) return { text: `Opening Adwaith's ${app.name}.`, actions: [{ type: "open-app", appId }] };
       return { text: `Opening ${app.name}.`, actions: [{ type: "open-app", appId }] };
     },
@@ -433,6 +402,32 @@ export const INTENTS: Intent[] = [
     examples: ["Lock the screen"],
     score: (q) => (hasExact(q, "lock", "lock screen", "lock the screen", "lock my mac", "lock it") ? 0.88 : 0),
     run: () => ({ text: "Locking the screen.", actions: [{ type: "lock" }] }),
+  },
+  {
+    id: "desktops",
+    command: true,
+    examples: ["New desktop", "Go to desktop 2", "Next desktop", "Which desktop am I on?"],
+    score: (q) => (aboutDesktops(q) ? 0.9 : 0),
+    run: (q) => {
+      if (onPhone()) return { text: "Desktops are for the laptop view: a phone has one app open at a time, so there's nothing to switch between." };
+      const { count, showing } = desktopInfo();
+      const here = showing + 1;
+      if (NEW_DESKTOP.test(q.text)) {
+        if (count >= MAX_DESKTOPS) return { text: `There are already ${MAX_DESKTOPS} desktops, which is as many as fit in Mission Control.` };
+        return { text: `Adding Desktop ${count + 1}.`, actions: [{ type: "desktop", op: "new" }] };
+      }
+      if (ASKS_DESKTOP.test(q.text)) {
+        return { text: count === 1 ? "There's one desktop, and you're on it. Say “new desktop” to add another." : `There are ${count} desktops, and you're on Desktop ${here}.` };
+      }
+      const numbered = q.text.match(NUMBERED_DESKTOP);
+      const relative = q.text.match(RELATIVE_DESKTOP);
+      const word = relative?.[1] ?? relative?.[2];
+      const target = numbered ? Number(numbered[1]) : word === "last" ? count : word === "first" ? 1 : word === "next" || word === "right" ? here + 1 : here - 1;
+      if (target > count) return { text: numbered ? `${countDesktops(count)}. Say “new desktop” to add one.` : "This is the last desktop. Say “new desktop” to add another." };
+      if (target < 1) return { text: numbered ? `There's no Desktop ${target}.` : "This is the first desktop." };
+      if (target === here) return { text: `You're already on Desktop ${here}.` };
+      return { text: `Switching to Desktop ${target}.`, actions: [{ type: "desktop", op: "go", to: target }] };
+    },
   },
   {
     id: "music",
@@ -595,220 +590,7 @@ export const INTENTS: Intent[] = [
       return { text: `${pretty} = ${formatNumber(value)}` };
     },
   },
-
-  // About Adwaith
-  {
-    id: "about",
-    examples: ["Who is Adwaith?", "Tell me about him"],
-    score: (q) => {
-      const subject = hasExact(q, "adwaith", "him", "he", "kalabham", "vinod", "the developer", "the owner", "this guy");
-      if (subject && has(q, "who is", "who", "about", "introduce", "tell me", "describe", "summary", "bio")) return 0.85;
-      if (subject && has(q, "what does he do", "what does adwaith do", "for a living", "his job", "his role", "his profession", "what he does")) return 0.85;
-      if (has(q, "who made this", "who built this", "whose portfolio", "who owns this", "whose site")) return 0.85;
-      return hasExact(q, "adwaith") && isShort(q, 2) ? 0.6 : 0;
-    },
-    run: (_, m) => {
-      m.more = { text: `Adwaith mostly works with ${listJoin(focus())}.`, suggestions: ["What are his skills?", "Show me the projects"] };
-      return { text: introduction(), suggestions: ["What is he learning?", "Show me the projects", "How can I contact him?"] };
-    },
-  },
-  {
-    id: "skills",
-    examples: ["What are his skills?", "What backend tech does he use?"],
-    score: (q) => {
-      const category = skillGroups().find((group) => has(q, group.category.toLowerCase().replace(/\s+/g, " ")));
-      const skillWords = has(q, "skills", "skill", "stack", "tech stack", "technologies", "technology", "languages", "tools", "frameworks", "what does he know", "what can he do", "good at", "expertise", "proficient");
-      if (skillWords) return 0.85;
-      return category && (q.words.length <= 6 || has(q, "what", "which", "use")) ? 0.8 : 0;
-    },
-    run: (q) => {
-      const groups = skillGroups();
-      const category = groups.find((group) => has(q, group.category.toLowerCase()));
-      if (category) return { text: `For ${category.category.toLowerCase()}, Adwaith uses ${listJoin(category.skills)}.`, suggestions: ["What are all his skills?", "Does he know Redux?"] };
-      return { text: `Adwaith works with:\n${groups.map((group) => `• ${group.category}: ${group.skills.join(", ")}`).join("\n")}`, suggestions: ["Does he know Prisma?", "Show me the projects"] };
-    },
-  },
-  {
-    id: "skill-check",
-    examples: ["Does he know Redux?", "Can he use Prisma?"],
-    score: (q, m) => {
-      const tech = findTech(q.text);
-      if (!tech) return 0;
-      if (has(q, "does he", "do you", "can he", "is he", "know", "knows", "use", "uses", "experience with", "familiar", "worked with", "work with", "good at", "skilled", "any")) return 0.9;
-      return m.intent === "skill-check" && isFollowUp(q) ? 0.88 : isShort(q, 2) ? 0.5 : 0.3;
-    },
-    run: (q) => {
-      const tech = findTech(q.text)!;
-      const learning = currentlyLearning().find((item) => item.toLowerCase().includes(tech.name.toLowerCase()));
-      if (tech.known && tech.source === "intro") {
-        return { text: `Yes, Adwaith's intro says he specialises in ${tech.name.replace(/^javascript$/i, "JavaScript")}.`, suggestions: ["What are all his skills?"] };
-      }
-      if (tech.known) {
-        const group = skillGroups().find((item) => item.skills.includes(tech.name));
-        const used = projects().filter((project) => project.tech.some((item) => item.toLowerCase().includes(tech.name.toLowerCase().replace(/\.js$/, ""))));
-        const inProjects = used.length ? ` He used it in ${listJoin(used.map((project) => project.name))}.` : "";
-        return { text: `Yes, ${tech.name} is one of Adwaith's skills${group ? ` (${group.category.toLowerCase()})` : ""}.${inProjects}`, suggestions: ["What about TypeScript?", "What are all his skills?"] };
-      }
-      if (learning) return { text: `He's currently exploring ${learning}, so it's something he's learning right now.`, suggestions: ["What is he learning?"] };
-      return { text: `${tech.name} isn't in the skills Adwaith lists here. He might still know it: the quickest way to find out is to ask him at ${contact.email}.`, suggestions: ["Email him", "What are his skills?"] };
-    },
-  },
-  {
-    id: "learning",
-    examples: ["What is he learning?"],
-    // Exact words: "meaning" is one typo from "learning".
-    score: (q) => (hasExact(q, "learning", "exploring", "learn", "studying now", "learn next", "currently") && !has(q, "machine learning") ? 0.88 : 0),
-    run: () => {
-      const items = currentlyLearning();
-      return { text: items.length ? `Right now Adwaith is exploring ${listJoin(items)}.` : "His portfolio doesn't say what he's learning at the moment." };
-    },
-  },
-  {
-    id: "projects",
-    examples: ["Show me the projects", "Which projects use Redux?"],
-    score: (q) => {
-      if (!has(q, "projects", "project", "portfolio pieces", "what has he built", "what has he made", "things he built", "his work", "case studies", "apps he made")) return 0;
-      if (findProject(q.text) !== null || has(q, "next project", "previous project")) return 0;
-      // "Which projects use React Native?" beats the yes/no skill check.
-      return findTech(q.text) ? 0.93 : 0.85;
-    },
-    run: (q, m) => {
-      const all = projects();
-      const tech = findTech(q.text);
-      const list = tech ? all.filter((project) => project.tech.some((item) => item.toLowerCase().includes(tech.name.toLowerCase().replace(/\.js$/, "")))) : all;
-      if (!list.length) return { text: `None of the projects listed here use ${tech!.name}.`, suggestions: ["Show me all projects"] };
-      m.project = all.indexOf(list[0]);
-      m.more = { text: describeProject(list[0]) };
-      const lines = list.map((project) => `• ${project.name}: ${project.summary}`).join("\n");
-      return {
-        text: `${tech ? `Projects using ${tech.name}:` : "Here's some of Adwaith's work:"}\n${lines}`,
-        actions: tech ? undefined : [{ type: "open-app", appId: "finder" }],
-        suggestions: list.slice(0, 3).map((project) => `Tell me about ${project.name}`),
-      };
-    },
-  },
-  {
-    id: "project-detail",
-    examples: ["Tell me about the Netflix clone"],
-    score: (q, m) => {
-      const index = findProject(q.text);
-      if (index !== null) return isOpen(q) && has(q, "demo", "video") ? 0.6 : 0.9;
-      if (m.project !== undefined && has(q, "next project", "next one", "another project", "previous project")) return 0.88;
-      return 0;
-    },
-    run: (q, m) => {
-      const all = projects();
-      let index = findProject(q.text);
-      if (index === null) index = has(q, "previous") ? (m.project! - 1 + all.length) % all.length : (m.project! + 1) % all.length;
-      const project = all[index];
-      m.project = index;
-      m.link = project.demo;
-      const open = { "Live Site": "Open the live site", GitHub: "Open the repo", "LinkedIn Post": "Open the post" }[project.link];
-      return { text: describeProject(project), suggestions: [open, "Next project"] };
-    },
-  },
-  {
-    id: "open-demo",
-    command: true,
-    examples: ["Open the live site"],
-    score: (q, m) => {
-      const named = findProject(q.text);
-      if ((named !== null || m.link) && has(q, "demo", "live", "live site", "repo", "repository", "post", "video", "watch")) return 0.92;
-      return m.link && isShort(q, 3) && hasExact(q, "open it", "show me", "show it", "play it", "watch it", "open that") ? 0.88 : 0;
-    },
-    run: (q, m) => {
-      const named = findProject(q.text);
-      const url = named !== null ? projects()[named].demo : m.link;
-      if (!url) return { text: "Which project? Ask me to show the projects first." };
-      return { text: "Opening it.", actions: [{ type: "open-url", url }] };
-    },
-  },
-  {
-    id: "experience",
-    examples: ["What's his experience?"],
-    score: (q) => (has(q, "experience", "worked at", "work history", "career", "job", "jobs", "employer", "company", "companies", "years of", "how long has he") && !findTech(q.text) ? 0.88 : 0),
-    run: (_, m) => {
-      const items = experience();
-      if (items.length) m.more = { text: experienceHighlights() };
-      return { text: items.length ? `From his résumé:\n${items.map((item) => `• ${item}`).join("\n")}` : "His résumé here doesn't list experience.", suggestions: ["Tell me more", "What did he study?", "Open his résumé"] };
-    },
-  },
-  {
-    id: "education",
-    examples: ["What did he study?"],
-    score: (q) => (has(q, "education", "study", "studied", "degree", "college", "university", "qualification", "graduate", "graduated", "school") || hasExact(q, "btech", "b tech") ? 0.88 : 0),
-    run: () => {
-      const items = education();
-      return { text: items.length ? `On his résumé: ${items.join(", ")}.` : "His résumé here doesn't mention education." };
-    },
-  },
-  {
-    id: "personal",
-    examples: ["Where does he live?"],
-    score: (q) => (has(q, "where does he live", "where is he from", "where is he based", "where is adwaith", "location", "how old", "his age", "birthday", "married", "girlfriend", "salary", "hobbies") ? 0.85 : 0),
-    run: (q) => has(q, "where", "location")
-      ? { text: `He's based in ${contact.location}.`, suggestions: ["How can I contact him?"] }
-      : { text: "That isn't something Adwaith shares in his portfolio. You could ask him directly.", suggestions: ["How can I contact him?"] },
-  },
-  {
-    id: "availability",
-    examples: ["Is he open to work?"],
-    score: (q) => (has(q, "open to work", "available", "availability", "hire", "hiring", "freelance", "looking for a job", "job offer", "recruit", "can i hire") ? 0.88 : 0),
-    run: () => ({
-      text: `The portfolio doesn't state his availability, so the best way is to ask him directly:\n${contactSummary()}`,
-      actions: [{ type: "open-app", appId: "contact" }],
-      suggestions: ["Email him", "Open his résumé"],
-    }),
-  },
-  {
-    id: "contact",
-    examples: ["How can I contact him?", "What's his email?"],
-    score: (q) => {
-      if (isOpen(q) && hasExact(q, "github", "linkedin", "linked in")) return 0.4;
-      return has(q, "contact", "reach", "get in touch", "email address", "his email", "phone", "number", "mobile", "his github", "his linkedin", "his website", "social", "socials", "connect with") ? 0.86 : 0;
-    },
-    run: (q) => {
-      if (has(q, "website")) return { text: `His website is ${contact.website}.` };
-      if (has(q, "email")) return { text: `Adwaith's email is ${contact.email}.`, suggestions: ["Email him"] };
-      if (has(q, "phone", "number", "mobile", "call")) return { text: `Adwaith's phone number is ${contact.phone}.`, suggestions: ["Call him"] };
-      if (hasExact(q, "github")) return { text: `He's ${contact.github} on GitHub.`, suggestions: ["Open his GitHub"] };
-      if (hasExact(q, "linkedin", "linked in")) return { text: `He's on LinkedIn at ${contact.linkedin}.`, suggestions: ["Open his LinkedIn"] };
-      return { text: `You can reach Adwaith here:\n${contactSummary()}`, actions: [{ type: "open-app", appId: "contact" }], suggestions: ["Email him", "Open his LinkedIn"] };
-    },
-  },
-  {
-    id: "email-call",
-    command: true,
-    examples: ["Email him", "Call Adwaith"],
-    score: (q) => (startsWith(q, /^(please )?(email|mail|e-mail|send (him |adwaith )?(an? )?(email|mail|message|text|note)|write|message|text|call|phone|ring)\b/) && !has(q, "email address", "what is") ? 0.9 : 0),
-    run: (q) => {
-      const call = has(q, "call", "phone", "ring");
-      const action: SiriAction = { type: "open-url", url: call ? `tel:${PROFILE.phone}` : `mailto:${PROFILE.email}` };
-      return { text: call ? `Calling Adwaith on ${contact.phone}.` : `Starting an email to ${contact.email}.`, actions: [action] };
-    },
-  },
-  {
-    id: "resume",
-    command: true,
-    examples: ["Open his résumé"],
-    score: (q) => (hasExact(q, "resume") && !has(q, "analyzer", "analyser") ? (has(q, "experience", "education", "study") ? 0.5 : 0.92) : 0),
-    run: () => ({ text: "Here's Adwaith's résumé.", actions: [{ type: "open-url", url: PROFILE.resume }] }),
-  },
-  {
-    id: "this-site",
-    examples: ["How was this site built?"],
-    score: (q) => (has(q, "this site", "this website", "this portfolio", "this page", "source code", "how was this", "how is this made", "how did he build this", "built with", "made with") && !findProject(q.text) ? 0.85 : 0),
-    run: () => ({
-      text: "This portfolio is built with Next.js 16, React 19 and TypeScript, styled with Tailwind CSS and animated with GSAP. Everything, me included, runs in your browser.",
-      suggestions: ["Open his GitHub", "Who is Adwaith?"],
-    }),
-  },
-  {
-    id: "more",
-    examples: ["Tell me more"],
-    score: (q, m) => (m.more && /^(tell me more|more|go on|continue|what else|keep going|more details|details|and|and then|tell me more about (him|it|that))$/.test(q.text) ? 0.9 : 0),
-    run: (_, m) => m.more!,
-  },
 ];
 
-export const getIntent = (id: string) => INTENTS.find((intent) => intent.id === id);
+/** Everything Siri can do. */
+export const INTENTS: Intent[] = [...ASSISTANT_INTENTS, ...ABOUT_INTENTS, ...CALENDAR_INTENTS];

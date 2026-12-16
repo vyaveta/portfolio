@@ -81,7 +81,8 @@ export const PROJECTS: ResumeProject[] = [
     tech: ["React", "Next.js", "Next Auth", "TypeScript", "Tailwind CSS", "tRPC", "Pusher", "Web Scraping", "Claude Code"],
     url: "https://clock-work-studio.vercel.app/",
     link: "Live Site",
-    keywords: ["n8n", "automation"],
+    // It's branded Clock-Work Studio (see constants/videos.ts). "clock" alone isn't a keyword: "open Clock" must still open the app.
+    keywords: ["n8n", "automation", "clockwork", "clock work", "clock-work", "clock work studio", "job hunt"],
   },
   {
     id: "iteration-zero",

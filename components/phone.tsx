@@ -13,7 +13,7 @@ import { useBattery } from "@/components/widgets/use-battery";
 import { useClock } from "@/components/widgets/use-clock";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import { useSettings } from "@/lib/settings";
-import { LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
+import { PHONE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
 export type PhoneTone = "light" | "dark";
 
@@ -24,7 +24,7 @@ const SUGGESTIONS: AppId[] = ["contact", "finder", "notes", "terminal"];
 /** Names that are different on an iPhone. */
 const PHONE_LABELS: Partial<Record<AppId, string>> = { "system-settings": "Settings" };
 /** Apps that stay dark in Light appearance, so the status bar and home indicator over them are white. */
-const DARK_APPS: AppId[] = ["calculator", "spotify", "terminal"];
+const DARK_APPS: AppId[] = ["calculator", "spotify", "terminal", "player"];
 
 /** White glyphs over the Home Screen and dark apps, black over light ones, like iOS. */
 export const phoneTone = (appId: AppId | null, dark: boolean): PhoneTone =>
@@ -42,21 +42,21 @@ export function shortTime(date: Date) {
 }
 
 // ─── App icons ───────────────────────────────────────────────────────────────
-type Tile = { background?: string; scale?: number; glyph?: string };
+type Tile = { background?: string; scale?: number; glyph?: string; /** The shape the glyph is cut from, when the app's own icon (laptop) is in full colour. */ mask?: string };
 
 /** iOS icons fill their rounded square. The macOS artwork here sits in the middle 80% of its image, so
  *  the tile zooms it to fill (CSS default); a few logos and glyphs sit on a tile of their own instead. */
 const TILES: Partial<Record<AppId, Tile>> = {
   contact: { background: "#a27c4b", scale: 1.2 },
   spotify: { background: "#000", scale: 0.72 },
-  resume: { background: "#fff", glyph: "#e5322d" },
+  resume: { background: "#fff", glyph: "#e5322d", mask: "/img/icons/sf-icons/pdf.svg" },
 };
 
 export function AppIcon({ app }: { app: AppDefinition }) {
   const tile = TILES[app.id] ?? {};
   const style = { background: tile.background, "--icon-scale": tile.scale } as CSSProperties;
   if (tile.glyph) {
-    const mask = `url("${app.icon}")`;
+    const mask = `url("${tile.mask ?? app.icon}")`;
     return (
       <span className="phone-icon-tile" style={style}>
         <span className="phone-icon-glyph" style={{ background: tile.glyph, maskImage: mask, WebkitMaskImage: mask }} />
@@ -183,7 +183,7 @@ function PhoneWelcome() {
 /** The Home Screen: pages you swipe between, the Spotlight pill (which shows the page dots while you
  *  swipe, as on iOS) and the Dock. Pull down on a page for Spotlight. */
 export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpen: (id: AppId) => void; onSearch: () => void }) {
-  const pages = [apps(FIRST_PAGE), LAUNCHABLE_APPS.filter((app) => !DOCK.includes(app.id) && !FIRST_PAGE.includes(app.id))];
+  const pages = [apps(FIRST_PAGE), PHONE_APPS.filter((app) => !DOCK.includes(app.id) && !FIRST_PAGE.includes(app.id))];
   const [page, setPage] = useState(0);
   const [paging, setPaging] = useState(false);
   const timers = useRef({ settle: 0, wheel: 0 });
@@ -243,7 +243,7 @@ export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpe
                 <PhoneWelcome />
                 {/* Two small widgets, each the size of four icons, with its name underneath like iOS. */}
                 <div className="nc-widgets phone-widgets">
-                  <div className="phone-widget"><CalendarWidget compact /><span>Calendar</span></div>
+                  <div className="phone-widget"><CalendarWidget compact onOpen={() => onOpen("calendar")} /><span>Calendar</span></div>
                   <div className="phone-widget"><ClockWidget compact /><span>Clock</span></div>
                 </div>
               </>
@@ -291,7 +291,7 @@ export function PhoneSearch({ onClose, onOpen }: { onClose: () => void; onOpen: 
   usePhoneBack(true, onClose, BACK_LEVEL.overlay);
   const text = query.trim().toLowerCase();
   const results = text
-    ? LAUNCHABLE_APPS.filter((app) => `${labelFor(app)} ${app.name}`.toLowerCase().includes(text))
+    ? PHONE_APPS.filter((app) => `${labelFor(app)} ${app.name}`.toLowerCase().includes(text))
     : apps(SUGGESTIONS);
 
   return (

@@ -1,0 +1,321 @@
+/* ─── Mission Control and desktops (components/window-manager/mission-control.tsx) ─────
+ * F3 shrinks every open window into a grid. Three layers do it:
+ *   .window-slot    wraps each window, and its transform carries the window to its slot
+ *   .mc-backdrop    dims the wallpaper (above the desktop icons, below every window)
+ *   .mc-layer       names each window and catches the clicks (above the windows, below the Dock)
+ * The same wrapper moves a window to another desktop: one screen-width to the side per desktop, out of sight.
+ * z-index: icons and widgets 10, backdrop 15, windows 20 and up, layer 44, a window being dragged 46,
+ * Dock and menu bar 50 and up. */
+
+:root { --mc-ease: cubic-bezier(0.22, 0.9, 0.28, 1); }
+
+/* A zero-size box at the screen's corner. Without a transform it changes nothing, since the window inside is
+   fixed to the screen either way. With one, scaling about the corner puts the window exactly on its slot. */
+.window-slot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transition: transform 0.45s var(--mc-ease);
+}
+
+/* Windows are for looking at here: clicks go to the layer on top, not to the app inside. */
+.window-slot.is-overview,
+.window-slot.is-overview * { pointer-events: none !important; }
+
+/* On another desktop: out of sight and out of reach, but still running, so a video keeps playing. */
+.window-slot.is-away { visibility: hidden; transition: none; }
+.window-slot.is-away,
+.window-slot.is-away * { pointer-events: none !important; }
+/* Right after switching, the desktop being left slides away first, and is hidden once it has gone. */
+.window-slot.is-away.is-sliding { transition: transform 0.45s var(--mc-ease), visibility 0s 0.45s; }
+
+/* Being dragged in Mission Control: it follows the pointer exactly. Dropped on a desktop: it shrinks into it. */
+.window-slot.is-dragging { transition: none; }
+.window-slot.is-dropping { opacity: 0; transition: transform 0.34s ease-in, opacity 0.34s ease-in; }
+
+.mc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: rgba(8, 12, 28, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.mc-backdrop.is-open { opacity: 1; }
+
+/* The desktop's own things (icons, widgets, the greeting) fade out, as they do on a Mac. */
+.desktop-welcome,
+.desktop-icons,
+.desktop-widget-grid { transition: opacity 0.3s ease; }
+:root:has(.mc-backdrop.is-open) :is(.desktop-welcome, .desktop-icons, .desktop-widget-grid) { opacity: 0; pointer-events: none; }
+
+.mc-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  animation: mc-fade 0.3s ease both;
+}
+.mc-layer:focus { outline: none; }
+@keyframes mc-fade { from { opacity: 0; } }
+
+/* ─── The strip of desktops along the top ─── */
+.mc-spaces {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 12px;
+  background: rgba(20, 24, 40, 0.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  animation: mc-strip-in 0.42s var(--mc-ease) both;
+}
+@keyframes mc-strip-in { from { transform: translateY(-100%); opacity: 0; } }
+
+/* One desktop: its picture, its name, and a button to close it. The picture's size is set from the screen's own
+   proportions and how many desktops there are (--mc-thumb-w, --mc-thumb-h). */
+.mc-space {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.mc-space-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 600 12px/1 var(--font-inter), system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+.mc-space-thumb {
+  position: relative;
+  display: block;
+  width: var(--mc-thumb-w, 128px);
+  height: var(--mc-thumb-h, 80px);
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--wallpaper) center / cover;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+/* White ring: the desktop you are on. */
+.mc-space.is-current .mc-space-thumb { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 6px 18px rgba(0, 0, 0, 0.35); }
+.mc-space-pick:hover .mc-space-thumb,
+.mc-space-pick:focus-visible .mc-space-thumb { transform: scale(1.04); }
+.mc-space-pick:focus-visible { outline: none; }
+/* A window is being dragged over it. */
+.mc-space.is-over .mc-space-thumb {
+  transform: scale(1.1);
+  box-shadow:
+    0 0 0 3px var(--accent, #0a84ff),
+    0 0 22px 4px color-mix(in srgb, var(--accent, #0a84ff) 55%, transparent);
+}
+
+/* A window drawn small: its place on the screen, with its app's icon in the middle. */
+.mc-mini {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(247, 248, 250, 0.88);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 0 0 0.5px rgba(0, 0, 0, 0.15);
+}
+.mc-mini::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 12%;
+  min-height: 2px;
+  background: rgba(0, 0, 0, 0.09);
+}
+.mc-mini img { width: 20px; height: 20px; max-width: 70%; max-height: 70%; object-fit: contain; }
+:root[data-theme="dark"] .mc-mini {
+  background: rgba(52, 52, 56, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2);
+}
+:root[data-theme="dark"] .mc-mini::before { background: rgba(255, 255, 255, 0.08); }
+
+/* Closes the desktop: appears at its corner on hover, like the one on a window. */
+.mc-space-x {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(58, 58, 62, 0.92);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+  cursor: default;
+}
+.mc-space-x svg { width: 7px; height: 7px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.mc-space-x:hover { background: rgba(92, 92, 98, 0.98); }
+.mc-space:hover .mc-space-x,
+.mc-space:focus-within .mc-space-x { opacity: 1; transform: none; }
+.mc-space-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The "+" tile: adds a desktop, and a window dropped on it gets a desktop of its own. */
+.mc-space-add {
+  display: grid;
+  place-items: center;
+  /* Narrower than a desktop's picture (see ADD_TILE in lib/mission-control.ts). */
+  width: max(44px, calc(var(--mc-thumb-w, 128px) * 0.55));
+  height: var(--mc-thumb-h, 80px);
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  cursor: default;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.mc-space-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.mc-space-add:hover,
+.mc-space-add:focus-visible { outline: none; background: rgba(255, 255, 255, 0.24); }
+.mc-space-add.is-over {
+  transform: scale(1.1);
+  background: rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 0 0 3px var(--accent, #0a84ff),
+    0 0 22px 4px color-mix(in srgb, var(--accent, #0a84ff) 55%, transparent);
+}
+
+/* ─── Each window ─── */
+.mc-item {
+  position: absolute;
+  transition:
+    left 0.45s var(--mc-ease),
+    top 0.45s var(--mc-ease),
+    width 0.45s var(--mc-ease),
+    height 0.45s var(--mc-ease);
+}
+
+/* Dragged by the hand: no sliding to catch up with it. Dropped on a desktop: gone, as the window shrinks into it. */
+.mc-item.is-dragging { transition: none; }
+.mc-item.is-dragging .mc-close,
+.mc-item.is-dropping .mc-close { display: none; }
+.mc-item.is-dropping { opacity: 0; pointer-events: none; transition: none; }
+
+/* Covers the window. The ring marks the one under the pointer or the keyboard. */
+.mc-hit {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--window-radius, 12px) * var(--mc-scale, 1));
+  background: transparent;
+  cursor: default;
+  /* The pointer is for dragging it, not for scrolling or selecting. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: box-shadow 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mc-hit:hover,
+.mc-hit:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 4px var(--accent, #0a84ff),
+    0 0 26px 6px color-mix(in srgb, var(--accent, #0a84ff) 50%, transparent);
+}
+
+/* The app's icon and name, under the window. */
+.mc-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  transform: translateX(-50%);
+  color: #fff;
+  font: 600 13px/1.2 var(--font-inter), system-ui, sans-serif;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  animation: mc-fade 0.4s ease 0.1s both;
+}
+.mc-label img { width: 18px; height: 18px; object-fit: contain; }
+
+/* Appears at the window's corner on hover, like the one on a Mac. */
+.mc-close {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(58, 58, 62, 0.92);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+  cursor: default;
+}
+.mc-close svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.mc-close:hover { background: rgba(92, 92, 98, 0.98); }
+.mc-item:hover .mc-close,
+.mc-item:focus-within .mc-close { opacity: 1; transform: none; }
+.mc-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.mc-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+  text-align: center;
+  color: rgba(255, 255, 255, 0.72);
+  font: 500 15px/1.4 var(--font-inter), system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window-slot,
+  .window-slot.is-away.is-sliding,
+  .window-slot.is-dropping,
+  .mc-item,
+  .mc-backdrop,
+  .mc-close,
+  .mc-space-thumb,
+  .mc-space-x,
+  .mc-space-add { transition: none; }
+  .mc-layer,
+  .mc-spaces,
+  .mc-label { animation: none; }
+}

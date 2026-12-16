@@ -18,7 +18,10 @@ export type AppId =
   | "notes"
   | "calculator"
   | "clock"
+  | "calendar"
   | "resume"
+  | "player"
+  | "mission-control"
   | "system-settings"
   | "app-store"
   | "trash";
@@ -35,6 +38,8 @@ export type AppDefinition = {
   onDesktop?: boolean;
   /** Not a window (Launchpad, Trash): hidden from Spotlight/Launchpad lists. */
   system?: boolean;
+  /** Works on windows (Mission Control), so a phone, which has none, leaves it off its Home Screen and search. */
+  desktopOnly?: boolean;
   defaultSize: { width: number; height: number };
   minSize?: { width: number; height: number };
   /** A link, not a window: opening the app opens this address in a new tab. */
@@ -60,9 +65,16 @@ export const APPS: AppDefinition[] = [
   // Siri is an overlay, not a window: os-experience opens it like Launchpad.
   { id: "siri", name: "Siri", icon: "/img/icons/siri.png", dock: 7.8, defaultSize: standard },
   { id: "notes", name: "Notes", icon: "/img/icons/notes.png", dock: 8, onDesktop: true, defaultSize: { width: 940, height: 580 }, minSize: { width: 760, height: 420 }, windowClassName: "notes-window" },
+  // Not on the desktop: its two columns of icons are full, and the Calendar widget there opens it.
+  { id: "calendar", name: "Calendar", icon: "/img/icons/calendar.png", dock: 8.5, defaultSize: { width: 1000, height: 660 }, minSize: { width: 640, height: 440 }, windowClassName: "calendar-window" },
   { id: "calculator", name: "Calculator", icon: "/img/icons/calculator.png", dock: 9, defaultSize: { width: 260, height: 410 }, minSize: { width: 240, height: 380 }, windowClassName: "calculator-window" },
   { id: "clock", name: "Clock", icon: "/img/icons/clock.png", dock: 9.5, onDesktop: true, defaultSize: { width: 760, height: 540 }, minSize: { width: 600, height: 440 }, windowClassName: "clock-window" },
-  { id: "resume", name: "Resume", icon: "/img/icons/sf-icons/pdf.svg", defaultSize: { width: 760, height: 640 }, minSize: { width: 440, height: 360 } },
+  // The iPhone Home Screen paints the plain glyph in sf-icons/pdf.svg on a white tile instead (TILES in components/phone.tsx).
+  { id: "resume", name: "Resume", icon: "/img/icons/pdf-file.svg", defaultSize: { width: 760, height: 640 }, minSize: { width: 440, height: 360 } },
+  // Opened from Finder, Resume, the desktop or Siri to watch a video; Spotlight and Launchpad find it too. Not in the Dock.
+  { id: "player", name: "Player", icon: "/img/icons/player.svg", defaultSize: { width: 960, height: 540 }, minSize: { width: 480, height: 300 }, windowClassName: "player-window" },
+  // An overlay over the windows, not a window: os-experience opens it with F3, like Launchpad with F4.
+  { id: "mission-control", name: "Mission Control", icon: "/img/icons/mission-control.svg", desktopOnly: true, defaultSize: standard },
   { id: "system-settings", name: "System Settings", icon: "/img/icons/settings.png", dock: 10, defaultSize: { width: 800, height: 560 }, minSize: { width: 680, height: 440 }, windowClassName: "settings-window" },
   { id: "app-store", name: "App Store", icon: "/img/icons/app-store.png", defaultSize: { width: 720, height: 480 } },
   { id: "trash", name: "Trash", icon: "/images/trash.png", dock: 100, system: true, defaultSize: standard },
@@ -72,6 +84,9 @@ export const getApp = (id: string) => APPS.find((app) => app.id === id);
 
 /** Apps that open a window: what Spotlight, Launchpad and the mobile home screen list. */
 export const LAUNCHABLE_APPS = APPS.filter((app) => !app.system);
+
+/** What a phone's Home Screen and search list: the apps that work without windows. */
+export const PHONE_APPS = LAUNCHABLE_APPS.filter((app) => !app.desktopOnly);
 
 export const DOCK_APPS = APPS.filter((app) => app.dock !== undefined).sort((a, b) => a.dock! - b.dock!);
 
