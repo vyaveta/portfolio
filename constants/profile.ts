@@ -15,9 +15,9 @@ export const PROFILE = {
   phone: "9037426810",
   website: "https://adwaith-kalabham.vercel.app/",
   github: "https://github.com/vyaveta",
-  linkedin: "https://www.linkedin.com/in/adwaith-vinod-a601a6244/",
+  linkedin: "https://www.linkedin.com/in/adwaith-kalabham-a601a6244/",
   /** The readable part of the LinkedIn address, for the contact card. */
-  linkedinHandle: "adwaith-vinod",
+  linkedinHandle: "adwaith-kalabham",
   resume: "/files/resume.pdf",
   resumeFileName: "Adwaith_Kalabham_Vinod_Resume.pdf",
 } as const;
