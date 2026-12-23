@@ -1,0 +1,109 @@
+/*
+ * Now Playing: the moving bars, the scrubber, the transport buttons, and the panel they make together
+ * (components/now-playing.tsx). Shared by the phone's Dynamic Island, Lock Screen and Control Center and by
+ * the Mac's menu bar and Control Center. Everything is drawn in the current text colour, so each place only
+ * sets its own background and size.
+ */
+
+/* ─── Bars ───────────────────────────────────────────────────────────────── */
+.np-wave { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; height: 15px; }
+
+.np-wave i {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.18);
+  transition: transform 0.3s ease;
+}
+
+.np-wave.is-playing i { animation: np-wave 1.25s ease-in-out calc(var(--i) * -0.29s) infinite; }
+
+@keyframes np-wave {
+  0%, 100% { transform: scaleY(0.28); }
+  22% { transform: scaleY(0.92); }
+  44% { transform: scaleY(0.42); }
+  66% { transform: scaleY(1); }
+  84% { transform: scaleY(0.36); }
+}
+
+/* ─── Scrubber ───────────────────────────────────────────────────────────── */
+.np-scrubber { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.np-scrubber time { min-width: 30px; opacity: 0.6; }
+.np-scrubber time:last-child { min-width: 34px; text-align: right; }
+
+.np-scrubber input {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  background: none;
+  color: inherit;
+  outline: none;
+  touch-action: none;
+}
+
+.np-scrubber input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, currentColor var(--fill), color-mix(in srgb, currentColor 22%, transparent) var(--fill));
+  transition: height 0.18s ease;
+}
+
+.np-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, currentColor var(--fill), color-mix(in srgb, currentColor 22%, transparent) var(--fill)); }
+
+/* No knob, as on iOS and macOS: the bar itself fattens while it's held. */
+.np-scrubber input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 6px; opacity: 0; }
+.np-scrubber input::-moz-range-thumb { width: 14px; height: 6px; border: 0; opacity: 0; }
+.np-scrubber input:active::-webkit-slider-runnable-track { height: 10px; }
+.np-scrubber input:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; border-radius: 8px; }
+
+/* ─── Transport ──────────────────────────────────────────────────────────── */
+.np-transport { display: flex; align-items: center; justify-content: center; gap: 26px; }
+
+.np-transport button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  transition: background 0.2s ease, scale 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.np-transport button:active { background: color-mix(in srgb, currentColor 14%, transparent); scale: 0.9; }
+.np-transport button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+/* ─── Panel ──────────────────────────────────────────────────────────────── */
+.np-panel { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+.np-song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.np-song:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 8px; }
+.np-song img { flex-shrink: 0; width: var(--np-cover, 52px); height: var(--np-cover, 52px); border-radius: calc(var(--np-cover, 52px) * 0.2); object-fit: cover; }
+.np-song > span:not(.np-wave) { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.np-song :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-song strong { font-size: 16px; font-weight: 600; line-height: 21px; }
+.np-song small { font-size: 14px; font-weight: 400; line-height: 19px; opacity: 0.65; }
+
+@media (prefers-reduced-motion: reduce) {
+  .np-wave.is-playing i { animation: none; transform: scaleY(0.6); }
+}

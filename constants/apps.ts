@@ -54,7 +54,7 @@ export const APPS: AppDefinition[] = [
   { id: "finder", name: "Finder", desktopLabel: "Portfolio", icon: "/img/icons/finder.png", dock: 1, onDesktop: true, defaultSize: standard, minSize: { width: 600, height: 400 }, windowClassName: "finder-window" },
   { id: "launchpad", name: "Launchpad", icon: "/img/icons/launchpad.png", dock: 2, system: true, defaultSize: standard },
   { id: "safari", name: "Articles", icon: "/img/icons/safari.png", dock: 3, onDesktop: true, defaultSize: standard, minSize: { width: 520, height: 360 }, windowClassName: "safari-window" },
-  { id: "photos", name: "Gallery", icon: "/img/icons/photos.png", dock: 4, onDesktop: true, defaultSize: { width: 720, height: 480 } },
+  { id: "photos", name: "Gallery", icon: "/img/icons/photos.png", dock: 4, onDesktop: true, defaultSize: { width: 940, height: 600 }, minSize: { width: 560, height: 380 }, windowClassName: "gallery-window" },
   { id: "contact", name: "Contacts", desktopLabel: "Contact", icon: "/images/contact.png", dock: 5, onDesktop: true, defaultSize: { width: 760, height: 560 }, minSize: { width: 620, height: 460 }, windowClassName: "contacts-window" },
   // Links to Adwaith's profiles: clicking opens the real site in a new tab.
   { id: "github", name: "GitHub", icon: "/img/icons/github.png", url: PROFILE.github, dock: 5.2, onDesktop: true, defaultSize: standard },
@@ -69,14 +69,14 @@ export const APPS: AppDefinition[] = [
   { id: "calendar", name: "Calendar", icon: "/img/icons/calendar.png", dock: 8.5, defaultSize: { width: 1000, height: 660 }, minSize: { width: 640, height: 440 }, windowClassName: "calendar-window" },
   { id: "calculator", name: "Calculator", icon: "/img/icons/calculator.png", dock: 9, defaultSize: { width: 260, height: 410 }, minSize: { width: 240, height: 380 }, windowClassName: "calculator-window" },
   { id: "clock", name: "Clock", icon: "/img/icons/clock.png", dock: 9.5, onDesktop: true, defaultSize: { width: 760, height: 540 }, minSize: { width: 600, height: 440 }, windowClassName: "clock-window" },
-  // The iPhone Home Screen paints the plain glyph in sf-icons/pdf.svg on a white tile instead (TILES in components/phone.tsx).
+  // The iPhone Home Screen paints the plain glyph in sf-icons/pdf.svg on a white tile instead (TILES in components/phone-icon.tsx).
   { id: "resume", name: "Resume", icon: "/img/icons/pdf-file.svg", defaultSize: { width: 760, height: 640 }, minSize: { width: 440, height: 360 } },
   // Opened from Finder, Resume, the desktop or Siri to watch a video; Spotlight and Launchpad find it too. Not in the Dock.
   { id: "player", name: "Player", icon: "/img/icons/player.svg", defaultSize: { width: 960, height: 540 }, minSize: { width: 480, height: 300 }, windowClassName: "player-window" },
   // An overlay over the windows, not a window: os-experience opens it with F3, like Launchpad with F4.
   { id: "mission-control", name: "Mission Control", icon: "/img/icons/mission-control.svg", desktopOnly: true, defaultSize: standard },
   { id: "system-settings", name: "System Settings", icon: "/img/icons/settings.png", dock: 10, defaultSize: { width: 800, height: 560 }, minSize: { width: 680, height: 440 }, windowClassName: "settings-window" },
-  { id: "app-store", name: "App Store", icon: "/img/icons/app-store.png", defaultSize: { width: 720, height: 480 } },
+  { id: "app-store", name: "App Store", icon: "/img/icons/app-store.png", dock: 2.5, defaultSize: { width: 1020, height: 660 }, minSize: { width: 680, height: 440 }, windowClassName: "store-window" },
   { id: "trash", name: "Trash", icon: "/images/trash.png", dock: 100, system: true, defaultSize: standard },
 ];
 

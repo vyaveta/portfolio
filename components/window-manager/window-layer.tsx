@@ -19,6 +19,8 @@ import Calendar from "@/components/apps/Calendar";
 import Clock from "@/components/apps/Clock";
 import Resume from "@/components/apps/Resume";
 import Player from "@/components/apps/Player";
+import AppStore from "@/components/apps/AppStore";
+import Gallery from "@/components/apps/Gallery";
 
 /** Content component for each app. Apps without one get the placeholder below. */
 export const APP_COMPONENTS: Partial<Record<AppId, ComponentType>> = {
@@ -33,6 +35,8 @@ export const APP_COMPONENTS: Partial<Record<AppId, ComponentType>> = {
   contact: Contacts, clock: Clock, calendar: Calendar,
   resume: Resume,
   player: Player,
+  "app-store": AppStore,
+  photos: Gallery,
 };
 
 export function PlaceholderApp() {

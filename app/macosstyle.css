@@ -281,17 +281,6 @@ body {
   .launchpad-empty { @apply col-span-full text-center text-sm text-white/70; }
   @keyframes os-launch-icon { from { opacity:0; transform:translateY(14px) scale(.85); } to { opacity:1; transform:translateY(0) scale(1); } }
 
-  .spotlight-backdrop { @apply fixed inset-0 z-[90] flex items-start justify-center bg-black/5 pt-[14vh]; }
-  .spotlight-window { @apply w-[min(640px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-white/50 bg-white/75 text-gray-800 shadow-2xl backdrop-blur-3xl; animation: os-panel-enter 180ms ease both; }
-  .spotlight-window > label { @apply flex items-center gap-3 p-4 text-gray-500; }
-  .spotlight-window input { @apply w-full border-0 bg-transparent text-lg text-gray-800 outline-none placeholder:text-gray-500; }
-  .spotlight-results { @apply max-h-[50vh] overflow-y-auto border-t border-black/10 p-2; }
-  .spotlight-results button { @apply flex w-full items-center gap-3 rounded-xl border-0 bg-transparent p-2 text-left text-sm hover:bg-blue-500/10; }
-  .spotlight-results button.selected { @apply bg-blue-500 text-white; }
-  .spotlight-results img { @apply size-9 object-contain; }
-  .spotlight-results small { @apply ml-auto text-xs opacity-60; }
-  .spotlight-results p { @apply px-3 py-6 text-center text-sm text-gray-500; }
-  .spotlight-window footer { @apply border-t border-black/10 px-4 py-2 text-[10px] text-gray-500; }
 
 
   .widget-card { @apply rounded-2xl border border-white/15 bg-slate-950/65 text-white shadow-xl backdrop-blur-2xl; box-shadow: 0 8px 28px rgba(3,9,20,.22), inset 0 1px rgba(255,255,255,.12); }

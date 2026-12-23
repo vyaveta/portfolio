@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { getApp, MENU_BAR_HEIGHT, type AppId } from "@/constants/apps";
 import { MAX_DESKTOPS, publishDesktops } from "@/lib/desktops";
+import { centerGeometry, tileGeometry, type Tile } from "@/lib/tiling";
 
 export type Geometry = { x: number; y: number; width: number; height: number };
 
@@ -14,6 +15,8 @@ export type WindowState = Geometry & {
   maximized: boolean;
   /** The desktop it is on: 0 is Desktop 1. */
   desktop: number;
+  /** Where it was before it was tiled, to go back to. Gone once it's moved or resized by hand. */
+  before?: Geometry;
 };
 
 type State = {
@@ -39,6 +42,8 @@ type Action =
   | { type: "restore"; id: string }
   | { type: "toggleMaximize"; id: string }
   | { type: "setGeometry"; id: string; geometry: Partial<Geometry> }
+  | { type: "tile"; id: string; geometry: Geometry }
+  | { type: "untile"; id: string }
   | { type: "blur" }
   | { type: "clampAll"; viewport: Viewport }
   | { type: "switchDesktop"; index: number }
@@ -114,7 +119,21 @@ function reducer(state: State, action: Action): State {
     case "setGeometry":
       return {
         ...state,
-        windows: state.windows.map((item) => (item.id === action.id ? { ...item, ...action.geometry, maximized: false } : item)),
+        windows: state.windows.map((item) => (item.id === action.id ? { ...item, ...action.geometry, maximized: false, before: undefined } : item)),
+      };
+    case "tile":
+      return {
+        ...state,
+        windows: state.windows.map((item) => {
+          if (item.id !== action.id) return item;
+          const { x, y, width, height } = item;
+          return { ...item, ...action.geometry, maximized: false, minimized: false, before: item.before ?? { x, y, width, height } };
+        }),
+      };
+    case "untile":
+      return {
+        ...state,
+        windows: state.windows.map((item) => (item.id === action.id && item.before ? { ...item, ...item.before, maximized: false, before: undefined } : item)),
       };
     case "blur":
       return state.focusedId === null ? state : { ...state, focusedId: null };
@@ -195,6 +214,11 @@ type WindowManager = {
   restoreWindow: (id: string) => void;
   toggleMaximize: (id: string) => void;
   setGeometry: (id: string, geometry: Partial<Geometry>) => void;
+  /** Tiles a window against the edges of the screen, remembering where it was; `untileWindow` puts it back. */
+  tileWindow: (id: string, tile: Tile) => void;
+  untileWindow: (id: string) => void;
+  /** Moves a window to the middle of the screen, at its own size: a tiled one gets the size it had before. */
+  centerWindow: (id: string) => void;
   blur: () => void;
   isRunning: (appId: AppId) => boolean;
   /** Mission Control (F3): every window shrunk side by side, to pick one. */
@@ -262,7 +286,8 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     for (const item of state.windows) {
       if (item.maximized || window.innerWidth <= 700) continue;
-      const { x, y, width, height } = item;
+      // Tiled, it's the size it had before that counts.
+      const { x, y, width, height } = item.before ?? item;
       localStorage.setItem(STORAGE_PREFIX + item.appId, JSON.stringify({ x, y, width, height }));
     }
   }, [state.windows]);
@@ -322,6 +347,15 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
     restoreWindow: (id) => dispatch({ type: "restore", id }),
     toggleMaximize: (id) => dispatch({ type: "toggleMaximize", id }),
     setGeometry: (id, geometry) => dispatch({ type: "setGeometry", id, geometry }),
+    tileWindow: (id, tile) => {
+      const app = getApp(state.windows.find((item) => item.id === id)?.appId ?? "");
+      if (app) dispatch({ type: "tile", id, geometry: tileGeometry(tile, app.minSize) });
+    },
+    untileWindow: (id) => dispatch({ type: "untile", id }),
+    centerWindow: (id) => {
+      const item = state.windows.find((window) => window.id === id);
+      if (item) dispatch({ type: "setGeometry", id, geometry: centerGeometry(item.before ?? item) });
+    },
     blur: () => dispatch({ type: "blur" }),
     isRunning: (appId) => state.windows.some((item) => item.appId === appId),
     missionControl,

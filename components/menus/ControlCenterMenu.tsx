@@ -5,7 +5,10 @@
 // writes the settings store directly, so the menu bar and the phone sheet show the same state.
 
 import type { CSSProperties, ReactNode } from "react";
-import { Bluetooth, Contrast, Moon, Sun, SunMoon, Volume, Volume1, Volume2, VolumeX, Wifi } from "lucide-react";
+import { Bluetooth, Contrast, Moon, Music, Play, Sun, SunMoon, Volume, Volume1, Volume2, VolumeX, Wifi } from "lucide-react";
+import { SongButton, Transport } from "@/components/now-playing";
+import type { AppId } from "@/constants/apps";
+import { toggleMusic, useNowPlaying } from "@/lib/music";
 import { updateSettings, useIsDark, useSettings } from "@/lib/settings";
 
 /** Concentric rings, open at the bottom: the AirDrop glyph. */
@@ -76,7 +79,25 @@ function volumeIcon(volume: number) {
   return <Volume2 size={14} strokeWidth={2.4} />;
 }
 
-export default function ControlCenterMenu({ className = "" }: { className?: string }) {
+/** The song playing, with its controls; or, with nothing on, a button to start one. */
+function MediaModule({ onOpen }: { onOpen: () => void }) {
+  const { track } = useNowPlaying();
+  return (
+    <div className="cc-module cc-media">
+      {track ? <><SongButton onOpen={onOpen} wave={false} /><Transport size={17} /></> : (
+        <>
+          <button type="button" className="np-song" onClick={onOpen} aria-label="Music, not playing. Open Music">
+            <span className="cc-media-cover" aria-hidden="true"><Music size={18} strokeWidth={2.2} /></span>
+            <span><strong>Music</strong><small>Not Playing</small></span>
+          </button>
+          <div className="np-transport"><button type="button" onClick={toggleMusic} aria-label="Play"><Play size={21} fill="currentColor" strokeWidth={0} /></button></div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function ControlCenterMenu({ className = "", onOpenApp }: { className?: string; onOpenApp: (id: AppId) => void }) {
   const settings = useSettings();
   const dark = useIsDark();
   return (
@@ -89,6 +110,7 @@ export default function ControlCenterMenu({ className = "" }: { className?: stri
       <TogglePill tone="focus" icon={<Moon size={15} strokeWidth={2.4} fill={settings.focusMode ? "currentColor" : "none"} />} label="Focus" detail={settings.focusMode ? "Do Not Disturb" : undefined} on={settings.focusMode} onClick={() => updateSettings({ focusMode: !settings.focusMode })} />
       <TogglePill icon={<Contrast size={15} strokeWidth={2.4} />} label="Dark Mode" on={dark} onClick={() => updateSettings({ appearance: dark ? "light" : "dark" })} />
       <TogglePill tone="warm" icon={<SunMoon size={15} strokeWidth={2.4} />} label="Night Shift" on={settings.nightShift} onClick={() => updateSettings({ nightShift: !settings.nightShift })} />
+      <MediaModule onOpen={() => onOpenApp("music")} />
       <SliderModule label="Display" icon={<Sun size={14} strokeWidth={2.4} />} min={20} max={100} value={settings.brightness} onChange={(brightness) => updateSettings({ brightness })} />
       <SliderModule label="Sound" icon={volumeIcon(settings.volume)} min={0} max={100} value={settings.volume} onChange={(volume) => updateSettings({ volume })} />
     </div>

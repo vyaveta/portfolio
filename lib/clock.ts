@@ -157,6 +157,19 @@ export const resumeTimer = () =>
   updateClock(({ timer }) => ({ timer: { ...timer, state: "running", endsAt: Date.now() + timer.remaining } }));
 export const cancelTimer = () => updateClock(({ timer }) => ({ timer: { ...timer, state: "idle", remaining: timer.duration } }));
 
+/** 299_000 ms → "4:59", 3_725_000 → "1:02:05": how a timer or the stopwatch reads in the Dynamic Island, on the Lock
+ *  Screen and in the menu bar. */
+export function clockLabel(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60) % 60;
+  const seconds = String(total % 60).padStart(2, "0");
+  const hours = Math.floor(total / 3600);
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+
+/** What a timer has left, rounded up to the second, so it reads 5:00 as it starts and 0:00 as it ends. */
+export const timerLabel = (timer: Timer, now: number) => clockLabel(Math.ceil(Math.min(timer.duration, timerLeft(timer, now)) / 1000) * 1000);
+
 // ─── Stopwatch ───────────────────────────────────────────────────────────────
 export const stopwatchElapsed = (watch: Stopwatch, now: number) => watch.elapsed + (watch.running ? now - watch.startedAt : 0);
 

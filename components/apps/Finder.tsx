@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, ExternalLink, LayoutGrid, List, Search, X } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronDown, ChevronLeft, ChevronRight, Columns3, ExternalLink, LayoutGrid, List, Play, Search, X } from "lucide-react";
 import { PullDownButton, type PopUpItem } from "@/components/popup-button";
 import { WindowTitlebar, useOpenApp, useWindow } from "@/components/window-manager/window";
+import { reducedMotion } from "@/lib/motion";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { requestPlace, usePlaceRequest } from "@/lib/places";
+import { playTrack } from "@/lib/music";
 import { requestVideo } from "@/lib/player";
+import { TRACKS } from "@/constants/music";
 import { PROFILE, shortUrl } from "@/constants/profile";
 import { PROJECTS, SUMMARY, type ResumeProject } from "@/constants/resume";
 import { VIDEOS, videoForProject, type VideoItem } from "@/constants/videos";
@@ -33,6 +37,10 @@ interface FileItem {
   /** A video file: opening it plays this video in the Player, and its icon is a thumbnail of this picture. */
   video?: string;
   thumbnail?: string;
+  /** A song: opening it plays this track in Music. */
+  track?: string;
+  /** A picture: Quick Look shows this, and opening it goes to the Gallery. */
+  picture?: string;
 }
 
 
@@ -117,7 +125,7 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       color: "#7B68EE",
       children: [
         { id: "react-zip", name: "react-18.zip", kind: "file", ext: "zip", size: "2.1 MB", date: "Today", icon: "/images/plain.png" },
-        { id: "wallpaper", name: "macOS_Tahoe.jpg", kind: "file", ext: "jpg", size: "4.8 MB", date: "Today", icon: "/images/image.png" },
+        { id: "wallpaper", name: "macOS_Tahoe.jpg", kind: "file", ext: "jpg", size: "4.8 MB", date: "Today", icon: "/images/image.png", picture: "/wallpapers/macOS_Tahoe_LightDefault.jpg" },
       ],
     },
     {
@@ -148,7 +156,7 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       icon: "/img/icons/audio_Tahoe.png",
       color: "#FF2D55",
       children: [
-        { id: "faded", name: "faded.mp3", kind: "file", ext: "mp3", size: "3.5 MB", date: "May 20", icon: "/images/plain.png" },
+        { id: "faded", name: "faded.mp3", kind: "file", ext: "mp3", size: "3.5 MB", date: "May 20", icon: "/images/plain.png", track: "faded" },
         { id: "samantha", name: "Samantha Legacy.wav", kind: "file", ext: "wav", size: "280 KB", date: "Jun 1", icon: "/images/plain.png" },
       ],
     },
@@ -334,6 +342,7 @@ const findItem = (id: string): FileItem | undefined => everything(FILESYSTEM.hom
 /** The folders from home down to an item, for jumping straight to it. */
 function pathTo(id: string, items: FileItem[] = FILESYSTEM.home, trail: string[] = ["home"]): string[] | undefined {
   if (id === "home") return trail;
+  if (id === "trash") return ["trash"];
   for (const item of items) {
     if (item.id === id) return [...trail, id];
     const found = item.children && pathTo(id, item.children, [...trail, item.id]);
@@ -341,7 +350,7 @@ function pathTo(id: string, items: FileItem[] = FILESYSTEM.home, trail: string[]
   }
 }
 
-const labelFor = (id: string) => (id === "home" ? "Adwaith" : findItem(id)?.name ?? id);
+const labelFor = (id: string) => (id === "home" ? "Adwaith" : id === "trash" ? "Trash" : findItem(id)?.name ?? id);
 const childrenOf = (id: string): FileItem[] => (id === "home" ? FILESYSTEM.home : findItem(id)?.children ?? []);
 
 const VIEWS: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
@@ -357,6 +366,33 @@ const LIST_COLUMNS: { key: SortKey; label: string }[] = [
   { key: "kind", label: "Kind" },
 ];
 
+// ─── Quick Look ──────────────────────────────────────────────────────────────
+/** What Quick Look shows of a file: its text, the page itself, a picture, a video to play, or else just what it is. */
+function QuickLookBody({ item, onOpen }: { item: FileItem; onOpen: () => void }) {
+  if (item.text) return <p>{item.text}</p>;
+  // (A browser that can't show a PDF would download it instead, which a look shouldn't do.)
+  if (item.ext === "pdf" && item.href && navigator.pdfViewerEnabled) return <iframe className="finder-quicklook-page" src={`${item.href}#toolbar=0&view=FitH`} title={item.name} />;
+  if (item.picture) return <Image className="finder-quicklook-picture" src={item.picture} alt={item.name} width={1280} height={800} sizes="560px" />;
+  if (item.video && item.thumbnail) {
+    return (
+      <button type="button" className="finder-quicklook-video" onClick={onOpen} aria-label={`Play ${item.name}`}>
+        <Image src={item.thumbnail} alt="" width={1280} height={720} sizes="560px" />
+        <span><Play size={24} fill="currentColor" strokeWidth={0} /></span>
+      </button>
+    );
+  }
+  return (
+    <div className="finder-quicklook-info">
+      <FileIcon item={item} size={104} />
+      <div>
+        <strong>{item.name}</strong>
+        <span>{kindLabel(item)}{item.size && ` · ${item.size}`}</span>
+        <span>{item.children ? `${item.children.length} ${item.children.length === 1 ? "item" : "items"}` : `Modified ${item.date}`}</span>
+      </div>
+    </div>
+  );
+}
+
 // ─── Finder ──────────────────────────────────────────────────────────────────
 // Laid out like macOS Tahoe: one toolbar shared with the title bar, a sidebar that floats as an inset
 // glass panel with the traffic lights inside it, and a path bar along the bottom.
@@ -371,8 +407,10 @@ export default function FinderWindow() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<FileItem | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const location = pathStack[pathStack.length - 1];
   const searching = search.trim().length > 0;
+  const columns = viewMode === "columns" && !searching;
 
   const goTo = (stack: string[]) => { setPathStack(stack); setSelected(null); setPreview(null); };
   /** Opening a folder starts a new branch of history, so Forward is cleared. */
@@ -393,6 +431,14 @@ export default function FinderWindow() {
     setHistory((current) => ({ back: [...current.back, pathStack], forward: current.forward.slice(1) }));
     goTo(next);
   };
+  // Spotlight and the shortcuts on Finder's icon open it at a folder, or at a file in its folder.
+  usePlaceRequest("finder", (id) => {
+    const path = pathTo(id) ?? ["home"];
+    const isFile = findItem(id)?.kind === "file";
+    setSearch("");
+    visit(isFile ? path.slice(0, -1) : path);
+    if (isFile) setSelected(id);
+  });
   // Phones: Back closes Quick Look, then goes back a folder at a time, then leaves the app.
   usePhoneBack(mobile ? history.back.length : 0, goBack, BACK_LEVEL.page);
   usePhoneBack(mobile && preview !== null, () => setPreview(null), BACK_LEVEL.page);
@@ -414,16 +460,25 @@ export default function FinderWindow() {
       // Videos open in the Player, which starts them as it opens.
       requestVideo(item.video);
       openApp("player");
-    } else if (item.text) {
-      setPreview(item);
-    } else if (item.href) {
+    } else if (item.track) {
+      const track = TRACKS.find((song) => song.id === item.track);
+      if (track) playTrack(track);
+      openApp("music");
+    } else if (item.picture) {
+      requestPlace("photos", "wallpapers");
+      openApp("photos");
+    } else if (item.href && !item.text) {
       window.open(item.href, "_blank", "noopener,noreferrer");
+    } else {
+      // Text, and whatever nothing here opens, at least gets a look.
+      setPreview(item);
     }
   };
   // Phones open things with a tap, like the Files app; elsewhere a click selects and a double-click opens.
   const openers = (item: FileItem) => mobile
     ? { onClick: () => openItem(item) }
-    : { onClick: () => setSelected(item.id), onDoubleClick: () => openItem(item) };
+    // (Safari doesn't give a clicked button the keyboard, which Space and the arrows need.)
+    : { onClick: (event: React.MouseEvent<HTMLElement>) => { event.currentTarget.focus(); setSelected(item.id); }, onDoubleClick: () => openItem(item) };
   const sidebarClick = (item: SidebarItem) => visit(pathTo(item.id) ?? ["home"]);
 
   const items = sortBy(
@@ -432,6 +487,66 @@ export default function FinderWindow() {
       : childrenOf(location),
     sortKey,
   );
+
+  // In columns, what's selected is a file in the last one or, without one, the folder that column shows the inside of.
+  /** Selects something in a column: a folder opens in the next one. */
+  const pickInColumn = (column: number, item: FileItem, go = visit) => {
+    const above = pathStack.slice(0, column + 1);
+    go(item.kind === "folder" ? [...above, item.id] : above);
+    setSelected(item.kind === "folder" ? null : item.id);
+  };
+  /** Where an arrow key goes in columns: up and down the one with the selection, right into a folder, left back out of it. */
+  const stepInColumns = (key: string): { column: number; item?: FileItem } | null => {
+    const last = pathStack.length - 1;
+    const column = selected ? last : last - 1;
+    const rows = (index: number) => sortBy(childrenOf(pathStack[index]), sortKey);
+    if (key === "ArrowRight" || column < 0) return selected ? null : { column: last, item: rows(last)[0] };
+    if (key === "ArrowLeft") return column > 0 ? { column: column - 1, item: rows(column - 1).find((row) => row.id === pathStack[column]) } : null;
+    const at = rows(column).findIndex((row) => row.id === (selected ?? location));
+    return { column, item: rows(column)[at + (key === "ArrowDown" ? 1 : -1)] };
+  };
+  // A new column may open out of sight on the right.
+  useEffect(() => {
+    if (columns) contentRef.current?.scrollTo({ left: contentRef.current.scrollWidth, behavior: reducedMotion() ? "auto" : "smooth" });
+  }, [columns, pathStack]);
+
+  // Space looks at what's selected without opening it, and again puts it away. The arrow keys move the selection, and
+  // what Quick Look shows along with it.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (mobile || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const index = items.findIndex((item) => item.id === selected);
+    const current = items[index] ?? (columns && pathStack.length > 1 ? findItem(location) : undefined);
+    if (event.key === " " && (preview || current)) {
+      event.preventDefault();
+      setPreview(preview ? null : current ?? null);
+      return;
+    }
+    if (event.key === "Enter" && index >= 0 && event.target instanceof Element && event.target.matches("[data-item]")) { event.preventDefault(); openItem(items[index]); return; }
+    /** Moves the keyboard, and Quick Look if it's open, on to what has just been selected. */
+    const follow = (item: FileItem) => {
+      if (preview) setPreview(item);
+      contentRef.current?.querySelector<HTMLElement>(`[data-item="${item.id}"]`)?.focus();
+    };
+    if (columns) {
+      if (!event.key.startsWith("Arrow")) return;
+      event.preventDefault();
+      const step = stepInColumns(event.key);
+      if (!step?.item) return;
+      // (Every key press would be too much to go Back through.)
+      pickInColumn(step.column, step.item, goTo);
+      follow(step.item);
+      return;
+    }
+    const grid = contentRef.current?.querySelector(".finder-grid");
+    const across = grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").length : 0;
+    const step = { ArrowRight: across ? 1 : 0, ArrowLeft: across ? -1 : 0, ArrowDown: across || 1, ArrowUp: -(across || 1) }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = items[index < 0 ? 0 : index + step];
+    if (!next) return;
+    setSelected(next.id);
+    follow(next);
+  };
 
   // ── Toolbar ───────────────────────────────────────────────────────────────
   const toolbar = (
@@ -484,7 +599,7 @@ export default function FinderWindow() {
   const renderIcons = () => (
     <div className="finder-grid">
       {items.map((item) => (
-        <button key={item.id} type="button" className={`finder-icon${selected === item.id ? " is-selected" : ""}`} {...openers(item)}
+        <button key={item.id} type="button" data-item={item.id} className={`finder-icon${selected === item.id ? " is-selected" : ""}`} {...openers(item)}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); openItem(item); } }}>
           <span className="finder-icon-image"><FileIcon item={item} size={56} /></span>
           <span className="finder-icon-label">{item.name}</span>
@@ -504,7 +619,7 @@ export default function FinderWindow() {
         ))}
       </div>
       {items.map((item) => (
-        <div key={item.id} role="row" className={`finder-list-row${selected === item.id ? " is-selected" : ""}`} {...openers(item)}>
+        <div key={item.id} role="row" data-item={item.id} tabIndex={-1} className={`finder-list-row${selected === item.id ? " is-selected" : ""}`} {...openers(item)}>
           <span className="finder-list-name" role="cell"><FileIcon item={item} size={18} /><span>{item.name}</span></span>
           <span role="cell">{item.date}</span>
           <span role="cell">{item.size ?? "--"}</span>
@@ -519,18 +634,14 @@ export default function FinderWindow() {
       {pathStack.map((columnId, columnIndex) => {
         const columnItems = sortBy(childrenOf(columnId), sortKey);
         const openChild = pathStack[columnIndex + 1];
-        const isLast = columnIndex === pathStack.length - 1;
+        const isCurrent = columnIndex === pathStack.length - (selected ? 1 : 2);
         return (
           <div key={`${columnId}-${columnIndex}`} className="finder-column">
             {columnItems.length === 0 && <p className="finder-empty">Empty</p>}
             {columnItems.map((item) => (
-              <button key={item.id} type="button"
-                className={`finder-column-row${item.id === openChild || (isLast && item.id === selected) ? " is-selected" : ""}`}
-                onClick={() => {
-                  if (item.kind === "folder") { visit([...pathStack.slice(0, columnIndex + 1), item.id]); return; }
-                  visit(pathStack.slice(0, columnIndex + 1));
-                  setSelected(item.id);
-                }}
+              <button key={item.id} type="button" data-item={item.id}
+                className={`finder-column-row${isCurrent && item.id === (selected ?? openChild) ? " is-selected" : item.id === openChild ? " is-open" : ""}`}
+                onClick={(event) => { event.currentTarget.focus(); pickInColumn(columnIndex, item); }}
                 onDoubleClick={() => { if (item.kind !== "folder") openItem(item); }}>
                 <FileIcon item={item} size={16} />
                 <span>{item.name}</span>
@@ -543,10 +654,9 @@ export default function FinderWindow() {
     </div>
   );
 
-  const columns = viewMode === "columns" && !searching;
   const content = (
-    <div className={`finder-content${columns ? " is-columns" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
-      {searching && items.length === 0 ? <p className="finder-empty is-centered">No Results</p>
+    <div ref={contentRef} className={`finder-content${columns ? " is-columns" : ""}`} onClick={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
+      {items.length === 0 && !columns ? <p className="finder-empty is-centered">{searching ? "No Results" : location === "trash" ? "The Trash is empty" : "This folder is empty"}</p>
         : columns ? renderColumns()
           : viewMode === "list" ? renderList()
             : renderIcons()}
@@ -558,11 +668,12 @@ export default function FinderWindow() {
     <div className="finder-quicklook" onClick={(event) => { if (event.target === event.currentTarget) setPreview(null); }}>
       <div className="finder-quicklook-panel" role="dialog" aria-label={preview.name}>
         <header>
-          <button type="button" onClick={() => setPreview(null)} aria-label="Close Quick Look" autoFocus><X size={14} strokeWidth={2.4} /></button>
+          {/* On the Mac the keyboard stays on the file, so the arrow keys go on to the next one. */}
+          <button type="button" onClick={() => setPreview(null)} aria-label="Close Quick Look" autoFocus={mobile}><X size={14} strokeWidth={2.4} /></button>
           <strong>{preview.name}</strong>
           {preview.href && <a href={preview.href} target="_blank" rel="noreferrer">Open <ExternalLink size={12} aria-hidden="true" /></a>}
         </header>
-        <p>{preview.text}</p>
+        <QuickLookBody item={preview} onOpen={() => { setPreview(null); openItem(preview); }} />
       </div>
     </div>
   );
@@ -597,7 +708,7 @@ export default function FinderWindow() {
       <WindowTitlebar className="finder-titlebar">{toolbar}</WindowTitlebar>
       <div className="finder">
         {sidebar}
-        <div className="finder-main">
+        <div className="finder-main" onKeyDown={onKeyDown}>
           {content}
           {pathbar}
           {quickLook}

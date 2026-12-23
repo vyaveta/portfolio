@@ -19,6 +19,8 @@ export type SiriAction =
   /** Adds a desktop and goes to it, or goes to desktop number `to` (1 is Desktop 1). */
   | { type: "desktop"; op: "new" }
   | { type: "desktop"; op: "go"; to: number }
+  /** The song in Music: "play" picks it up where it was. */
+  | { type: "music"; op: "play" | "pause" | "next" | "previous" }
   /** Plays a video from constants/videos.ts in the Player, from `at` seconds in. */
   | { type: "play-video"; videoId: string; at?: number; autoplay?: boolean }
   /** Puts an event on the Calendar, or takes one off it. */

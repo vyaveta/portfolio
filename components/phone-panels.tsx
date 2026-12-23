@@ -6,12 +6,18 @@
 // keeps the macOS versions.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { Antenna, Bluetooth, Calculator, Camera, Contrast, Flashlight, LockOpen, Moon, Play, Plane, SkipBack, SkipForward, Sun, SunMoon, Timer, Volume1, Volume2, VolumeX, Wifi, X } from "lucide-react";
+import { Antenna, Bluetooth, Calculator, Camera, Contrast, Flashlight, Moon, Plane, Power, Sun, SunMoon, Timer, Volume1, Volume2, VolumeX, Wifi, X } from "lucide-react";
 import type { DesktopNotification } from "@/components/notification-center";
-import { AppIcon, HomeIndicator, LockClock, PhoneStatusBar, reducedMotion, useLiftGesture } from "@/components/phone";
+import { SongButton, Transport } from "@/components/now-playing";
+import { HomeIndicator, LockClock, LockControls, PhoneStatusBar, useLiftGesture } from "@/components/phone";
+import { AppIcon } from "@/components/phone-icon";
+import { LiveActivities } from "@/components/phone-island";
 import { useClock } from "@/components/widgets/use-clock";
+import { reducedMotion } from "@/lib/motion";
+import { useNowPlaying } from "@/lib/music";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import { updateSettings, useIsDark, useSettings } from "@/lib/settings";
+import { toggleTorch, useTorch } from "@/lib/torch";
 import { getApp, type AppId } from "@/constants/apps";
 
 /** A full-screen panel (`ref`, which takes focus): it animates away before `onClose`, and Back and Escape
@@ -116,6 +122,24 @@ function CoverNotification({ item, now, onOpen, onDismiss }: { item: DesktopNoti
   );
 }
 
+/** Whether there's more below in a list that ends `gap` px above what sits over its bottom edge. */
+function useMoreBelow(ref: RefObject<HTMLElement | null>, gap: number) {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    const measure = () => setMore(list.scrollHeight - list.clientHeight - list.scrollTop > gap);
+    // Observing measures it straight away too. The list stays the same size as cards come and go, so those are watched as well.
+    const size = new ResizeObserver(measure);
+    size.observe(list);
+    const cards = new MutationObserver(measure);
+    cards.observe(list, { childList: true, subtree: true });
+    list.addEventListener("scroll", measure, { passive: true });
+    return () => { size.disconnect(); cards.disconnect(); list.removeEventListener("scroll", measure); };
+  }, [ref, gap]);
+  return more;
+}
+
 /** The Lock Screen pulled down over whatever is open, with the notifications along the bottom. */
 export function PhoneNotificationCenter({ notifications, onClose, onOpenApp, onDismiss, onClear }: {
   notifications: DesktopNotification[];
@@ -125,9 +149,10 @@ export function PhoneNotificationCenter({ notifications, onClose, onOpenApp, onD
   onClear: () => void;
 }) {
   const now = useClock().getTime();
-  const [torch, setTorch] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const ref = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const passing = useMoreBelow(listRef, 16);
   const panel = usePanel(ref, onClose, 380);
   const gesture = useLiftGesture(() => panel.close(), () => panel.close(), !panel.leaving);
   // The sheet slides up, and the app opens as it goes.
@@ -145,9 +170,9 @@ export function PhoneNotificationCenter({ notifications, onClose, onOpenApp, onD
       {...gesture}
     >
       <PhoneStatusBar tone="light" showTime={false} />
-      <LockOpen className="phone-lock-padlock" size={15} strokeWidth={2.6} aria-hidden="true" />
       <LockClock />
-      <div className="phone-cover-list">
+      <div ref={listRef} className="phone-cover-list">
+        <LiveActivities onOpenApp={open} />
         {notifications.length > 0 ? (
           <>
             <div className="phone-cover-header">
@@ -177,12 +202,7 @@ export function PhoneNotificationCenter({ notifications, onClose, onOpenApp, onD
           <p className="phone-cover-empty">No Older Notifications</p>
         )}
       </div>
-      <div className="phone-lock-controls">
-        <button type="button" className={torch ? "is-on" : undefined} aria-label="Flashlight" aria-pressed={torch} onClick={() => setTorch((on) => !on)}>
-          <Flashlight size={21} strokeWidth={2} />
-        </button>
-        <button type="button" aria-label="Open Gallery" onClick={() => open("photos")}><Camera size={21} strokeWidth={2} /></button>
-      </div>
+      <LockControls onCamera={() => open("photos")} hidden={passing} />
       <HomeIndicator tone="light" onHome={() => panel.close()} label="Close Notification Center" hint="Swipe up to close" />
     </section>
   );
@@ -258,12 +278,13 @@ function volumeIcon(volume: number) {
 
 /** iOS Control Center over a blur of the screen: connectivity, media, appearance, brightness and volume,
  *  Focus, and shortcuts along the bottom. */
-export function PhoneControlCenter({ onClose, onOpenApp }: { onClose: () => void; onOpenApp: (appId: AppId) => void }) {
+export function PhoneControlCenter({ onClose, onOpenApp, onPower }: { onClose: () => void; onOpenApp: (appId: AppId) => void; onPower: () => void }) {
   const settings = useSettings();
   const dark = useIsDark();
   const [airplane, setAirplane] = useState(radios.airplane);
   const [cellular, setCellular] = useState(radios.cellular);
-  const [torch, setTorch] = useState(false);
+  const torch = useTorch();
+  const { track } = useNowPlaying();
   const ref = useRef<HTMLElement>(null);
   const panel = usePanel(ref, onClose, 260);
   const gesture = useLiftGesture(() => panel.close(), () => panel.close(), !panel.leaving);
@@ -298,6 +319,7 @@ export function PhoneControlCenter({ onClose, onOpenApp }: { onClose: () => void
       {...gesture}
     >
       <PhoneStatusBar tone="light" showTime={false} />
+      <button type="button" className="phone-cc-power" aria-label="Power off" onClick={() => panel.close(onPower, 160)}><Power size={19} strokeWidth={2.6} /></button>
       <div className="phone-cc-grid">
         <div className="phone-cc-module phone-cc-connectivity" role="group" aria-label="Connectivity">
           <Toggle label="Airplane Mode" tone="orange" on={airplane} onClick={toggleAirplane} icon={<Plane size={22} strokeWidth={2.2} />} />
@@ -305,14 +327,13 @@ export function PhoneControlCenter({ onClose, onOpenApp }: { onClose: () => void
           <Toggle label="Wi-Fi" tone="blue" on={settings.wifi} onClick={() => updateSettings({ wifi: !settings.wifi })} icon={<Wifi size={22} strokeWidth={2.4} />} />
           <Toggle label="Bluetooth" tone="blue" on={settings.bluetooth} onClick={() => updateSettings({ bluetooth: !settings.bluetooth })} icon={<Bluetooth size={22} strokeWidth={2.4} />} />
         </div>
-        <button type="button" className="phone-cc-module phone-cc-media" onClick={() => open("music")} aria-label="Not Playing. Open Music">
-          <strong>Not Playing</strong>
-          <span className="phone-cc-media-controls" aria-hidden="true">
-            <SkipBack size={20} fill="currentColor" />
-            <Play size={24} fill="currentColor" />
-            <SkipForward size={20} fill="currentColor" />
-          </span>
-        </button>
+        {/* Play works even with nothing loaded: it starts Music, as on an iPhone. */}
+        <div className="phone-cc-module phone-cc-media" role="group" aria-label="Now Playing">
+          {track
+            ? <SongButton onOpen={() => open("music")} wave={false} />
+            : <button type="button" className="phone-cc-media-empty" onClick={() => open("music")} aria-label="Not Playing. Open Music">Not Playing</button>}
+          <Transport size={21} />
+        </div>
         <Round label="Dark Mode" on={dark} onClick={() => updateSettings({ appearance: dark ? "light" : "dark" })} icon={<Contrast size={24} strokeWidth={2.2} />} />
         <Round label="Night Shift" on={settings.nightShift} onClick={() => updateSettings({ nightShift: !settings.nightShift })} icon={<SunMoon size={24} strokeWidth={2.2} />} />
         <VerticalSlider label="Brightness" min={20} max={100} value={settings.brightness} onChange={(brightness) => updateSettings({ brightness })} icon={<Sun size={22} strokeWidth={2.4} />} />
@@ -326,7 +347,7 @@ export function PhoneControlCenter({ onClose, onOpenApp }: { onClose: () => void
           <span className="phone-cc-focus-icon"><Moon size={20} strokeWidth={2.2} fill={settings.focusMode ? "currentColor" : "none"} /></span>
           <span className="phone-cc-focus-label"><strong>{settings.focusMode ? "Do Not Disturb" : "Focus"}</strong>{settings.focusMode && <small>On</small>}</span>
         </button>
-        <Round label="Flashlight" on={torch} onClick={() => setTorch((on) => !on)} icon={<Flashlight size={24} strokeWidth={2.2} />} />
+        <Round label="Flashlight" on={torch.on} onClick={toggleTorch} icon={<Flashlight size={24} strokeWidth={2.2} fill={torch.on ? "currentColor" : "none"} />} />
         <Round label="Timer: open Clock" onClick={() => open("clock")} icon={<Timer size={24} strokeWidth={2.2} />} />
         <Round label="Open Calculator" onClick={() => open("calculator")} icon={<Calculator size={24} strokeWidth={2.2} />} />
         <Round label="Camera: open Gallery" onClick={() => open("photos")} icon={<Camera size={24} strokeWidth={2.2} />} />

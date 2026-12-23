@@ -4,7 +4,9 @@
 // Siri something new, add an intent.
 
 import { APPS, getApp, type AppId } from "@/constants/apps";
+import { TRACKS } from "@/constants/music";
 import { MAX_DESKTOPS, desktopInfo } from "@/lib/desktops";
+import { getMusic } from "@/lib/music";
 import { ACCENT_COLORS, WALLPAPERS, getSettings } from "@/lib/settings";
 import { formatClockTime, getClockState, repeatSummary, stopwatchElapsed, timerLeft } from "@/lib/clock";
 import { ABOUT_INTENTS } from "./about";
@@ -434,7 +436,31 @@ export const ASSISTANT_INTENTS: Intent[] = [
     command: true,
     examples: ["Play some music"],
     score: (q) => ((hasExact(q, "play") || has(q, "put on")) && has(q, "music", "song", "songs", "something", "faded", "track") ? 0.9 : has(q, "play faded") ? 0.9 : 0),
-    run: () => ({ text: "Opening Music. Press play to start “Faded”.", actions: [{ type: "open-app", appId: "music" }] }),
+    run: () => {
+      const { track, playing } = getMusic();
+      const song = track ?? TRACKS[0];
+      if (!song) return { text: "There's no music on this Mac yet." };
+      if (playing) return { text: `“${song.title}” is already playing.`, suggestions: ["Pause the music"] };
+      return { text: `Playing “${song.title}” by ${song.artist}.`, actions: [{ type: "music", op: "play" }], suggestions: ["Pause the music", "What song is this?"] };
+    },
+  },
+  {
+    id: "music-control",
+    command: true,
+    examples: ["Pause the music", "What song is this?"],
+    score: (q, m) => {
+      if (!has(q, "music", "song", "songs", "track", "faded") && !(m.intent?.startsWith("music") && isShort(q, 4))) return 0;
+      return has(q, "pause", "stop", "resume", "unpause", "continue", "skip", "next", "previous", "restart", "what's playing", "what is playing", "what song", "which song", "what is this song", "who sings") ? 0.92 : 0;
+    },
+    run: (q) => {
+      const { track, playing } = getMusic();
+      if (!track) return { text: "Nothing's playing.", suggestions: ["Play some music"] };
+      if (has(q, "pause", "stop")) return playing ? { text: "Paused.", actions: [{ type: "music", op: "pause" }], suggestions: ["Resume the music"] } : { text: "It's already paused.", suggestions: ["Resume the music"] };
+      if (has(q, "resume", "unpause", "continue")) return { text: `Playing “${track.title}”.`, actions: [{ type: "music", op: "play" }] };
+      if (has(q, "previous", "restart")) return { text: `“${track.title}”, from the top.`, actions: [{ type: "music", op: "previous" }] };
+      if (has(q, "skip", "next")) return { text: TRACKS.length > 1 ? "Next song." : `“${track.title}” is the only song here, so here it is again.`, actions: [{ type: "music", op: "next" }] };
+      return { text: `This is “${track.title}” by ${track.artist}, from ${track.album}.` };
+    },
   },
 
   // Clock

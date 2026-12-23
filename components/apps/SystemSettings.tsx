@@ -5,32 +5,26 @@
 import { useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
 import {
-  Bell,
-  Bluetooth,
   Check,
   ChevronLeft,
   ChevronRight,
-  Contrast,
   ExternalLink,
   FileText,
-  Image as ImageIcon,
-  Info,
   Lock,
   Moon,
-  PanelBottom,
   Search,
   SunMedium,
-  User,
   Volume2,
   VolumeX,
   Wifi,
-  type LucideProps,
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { useWindowManager } from "@/components/window-manager/store";
 import { PROFILE } from "@/constants/profile";
 import { EDUCATION, EXPERIENCE, FOCUS } from "@/constants/resume";
+import { PANELS, panelInfo, type PanelInfo } from "@/constants/settings-panels";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { usePlaceRequest } from "@/lib/places";
 import {
   ACCENT_COLORS,
   DEFAULT_SETTINGS,
@@ -45,23 +39,6 @@ import {
 } from "@/lib/settings";
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
-type PanelInfo = { id: SettingsPanelId; label: string; icon: ComponentType<LucideProps>; color: string; keywords: string };
-
-const PANELS: PanelInfo[] = [
-  { id: "wifi", label: "Wi-Fi", icon: Wifi, color: "#0a84ff", keywords: "network internet wireless" },
-  { id: "bluetooth", label: "Bluetooth", icon: Bluetooth, color: "#0a84ff", keywords: "devices airdrop" },
-  { id: "notifications", label: "Notifications", icon: Bell, color: "#ff453a", keywords: "focus do not disturb alerts" },
-  { id: "sound", label: "Sound", icon: Volume2, color: "#ff375f", keywords: "volume audio mute output" },
-  { id: "appearance", label: "Appearance", icon: Contrast, color: "#1c1c1e", keywords: "dark light mode accent color theme" },
-  { id: "desktop-dock", label: "Desktop & Dock", icon: PanelBottom, color: "#1c1c1e", keywords: "dock size magnification widgets icons windows shortcuts" },
-  { id: "displays", label: "Displays", icon: SunMedium, color: "#0a84ff", keywords: "brightness night shift screen" },
-  { id: "wallpaper", label: "Wallpaper", icon: ImageIcon, color: "#32ade6", keywords: "background desktop picture" },
-  { id: "lock-screen", label: "Lock Screen", icon: Lock, color: "#1c1c1e", keywords: "startup boot sign in login reset" },
-  { id: "about", label: "About", icon: Info, color: "#8e8e93", keywords: "mac portfolio version system built credits" },
-  // The account row at the top of the sidebar; like the Apple Account row, its pane is titled with the row's subtitle.
-  { id: "account", label: "Portfolio & Résumé", icon: User, color: "#8e8e93", keywords: "adwaith account profile resume cv projects developer" },
-];
-
 const GROUPS: SettingsPanelId[][] = [
   ["wifi", "bluetooth"],
   ["notifications", "sound"],
@@ -69,8 +46,6 @@ const GROUPS: SettingsPanelId[][] = [
   ["lock-screen"],
   ["about"],
 ];
-
-const panelInfo = (id: SettingsPanelId) => PANELS.find((panel) => panel.id === id) ?? PANELS[0];
 
 function PanelIcon({ panel, size = 20 }: { panel: PanelInfo; size?: number }) {
   const Icon = panel.icon;
@@ -211,11 +186,15 @@ function BluetoothPanel() {
 
 function NotificationsPanel() {
   const { focusMode } = useSettings();
+  const { mobile } = useWindow();
   return (
     <>
-      <PanelHeader panel={panelInfo("notifications")} description="Choose how this desktop tells you about apps as you open them." />
-      <Section footer="Notifications stay in Notification Center: click the date in the menu bar to see them.">
-        <Row label={<span className="settings-network"><Moon size={15} />Do Not Disturb</span>} description="Silence notifications when apps open.">
+      <PanelHeader panel={panelInfo("notifications")} description={mobile ? "Choose how notifications arrive." : "Choose how this Mac tells you about apps as you open them."} />
+      <Section footer={mobile
+        ? "Notifications drop down under the Dynamic Island, then wait in Notification Center: swipe down from the top left to see them."
+        : "Notifications appear at the top right, then wait in Notification Center: click the date in the menu bar to see them."}
+      >
+        <Row label={<span className="settings-network"><Moon size={15} />Do Not Disturb</span>} description="Send notifications straight to Notification Center.">
           <Toggle label="Do Not Disturb" checked={focusMode} onChange={(value) => updateSettings({ focusMode: value })} />
         </Row>
       </Section>
@@ -307,6 +286,7 @@ function DesktopDockPanel() {
         <Row label="Close window"><kbd>⌥ W</kbd></Row>
         <Row label="Minimize window"><kbd>⌥ M</kbd></Row>
         <Row label="Cycle through windows"><kbd>⌥ `</kbd></Row>
+        <Row label="Tile to half the screen"><kbd>⌃ ⌥ ← → ↑ ↓</kbd></Row>
         <Row label="Mission Control"><kbd>F3</kbd></Row>
         <Row label="Switch desktops"><kbd>⌃ ← →</kbd></Row>
         <Row label="Spotlight"><kbd>⌘ Space</kbd></Row>
@@ -480,6 +460,7 @@ export default function SystemSettings() {
     updateSettings({ settingsPanel: id });
     setHistory(({ stack, index }) => ({ stack: [...stack.slice(0, index + 1), id], index: index + 1 }));
   };
+  usePlaceRequest("system-settings", (id) => navigate(panelInfo(id as SettingsPanelId).id));
 
   const step = (direction: -1 | 1) => {
     const index = history.index + direction;

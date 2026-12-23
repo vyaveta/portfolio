@@ -4,17 +4,23 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { createPortal, flushSync } from "react-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { DOCK_RESERVED_HEIGHT, MENU_BAR_HEIGHT, WINDOW_Z_BASE, type AppDefinition, type AppId } from "@/constants/apps";
 import { clampGeometry, useWindowManager, type Geometry, type WindowState } from "@/components/window-manager/store";
 import { HomeIndicator, type PhoneTone } from "@/components/phone";
+import TileMenu from "@/components/window-manager/tile-menu";
+import { reducedMotion } from "@/lib/motion";
+import { tileAt, tileGeometry, type Tile } from "@/lib/tiling";
+import { entranceOf, takePicture } from "@/lib/phone-apps";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 
 gsap.registerPlugin(useGSAP);
@@ -62,11 +68,41 @@ export function useOpenApp(): (appId: AppId) => void {
 }
 
 const NO_DRAG = "button, input, select, textarea, a, [contenteditable='true'], [data-no-drag]";
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ─── Traffic lights ──────────────────────────────────────────────────────────
+/** The green button. A click zooms the window; resting on it opens a menu of places to tile it. */
+function ZoomButton() {
+  const { id, toggleMaximize, maximized } = useWindow();
+  const ref = useRef<HTMLButtonElement>(null);
+  const timer = useRef(0);
+  /** Where the button was when the menu opened under it. */
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const after = (ms: number, then: () => void) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(then, ms); };
+  const stay = () => window.clearTimeout(timer.current);
+  const dismiss = () => { stay(); setAnchor(null); };
+  const label = maximized ? "Restore" : "Zoom";
+  return (
+    <>
+      <button
+        ref={ref}
+        className="green"
+        aria-label={label}
+        onClick={() => { dismiss(); toggleMaximize(); }}
+        onPointerEnter={(event) => { if (event.pointerType === "mouse") after(anchor ? 0 : 480, () => setAnchor(ref.current?.getBoundingClientRect() ?? null)); }}
+        onPointerLeave={() => after(260, () => setAnchor(null))}
+      >
+        <svg viewBox="0 0 8 8" aria-hidden="true" className="filled"><path d="M1.8 6.2V2.6l3.6 3.6zM6.2 1.8v3.6L2.6 1.8z" /></svg>
+      </button>
+      {/* In the page's body, since the window would clip it. */}
+      {anchor && createPortal(<TileMenu id={id} anchor={anchor} onStay={stay} onLeave={() => after(260, () => setAnchor(null))} onDone={dismiss} />, document.body)}
+    </>
+  );
+}
+
 export function TrafficLights() {
-  const { close, minimize, toggleMaximize, maximized, mobile } = useWindow();
+  const { close, minimize, mobile } = useWindow();
   if (mobile) return null;
   return (
     <div className="app-window-controls" data-no-drag>
@@ -76,9 +112,7 @@ export function TrafficLights() {
       <button className="yellow" onClick={minimize} aria-label="Minimize" title="Minimize">
         <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1.2 4h5.6" /></svg>
       </button>
-      <button className="green" onClick={toggleMaximize} aria-label={maximized ? "Restore" : "Zoom"} title={maximized ? "Restore" : "Zoom"}>
-        <svg viewBox="0 0 8 8" aria-hidden="true" className="filled"><path d="M1.8 6.2V2.6l3.6 3.6zM6.2 1.8v3.6L2.6 1.8z" /></svg>
-      </button>
+      <ZoomButton />
     </div>
   );
 }
@@ -107,20 +141,12 @@ export function WindowTitlebar({ title, className = "", style, children }: Windo
 
 // ─── Desktop window ──────────────────────────────────────────────────────────
 type ResizeDirection = "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
-type SnapTarget = "left" | "right" | "fill" | null;
 const RESIZE_DIRECTIONS: ResizeDirection[] = ["n", "s", "e", "w", "nw", "ne", "sw", "se"];
 
 type Interaction =
-  | { kind: "drag"; pointerId: number; startX: number; startY: number; origin: Geometry }
+  // `held` until it has moved a little: a zoomed or tiled window goes back to its own size once it's really dragged.
+  | { kind: "drag"; pointerId: number; startX: number; startY: number; origin: Geometry; held: boolean }
   | { kind: "resize"; pointerId: number; startX: number; startY: number; origin: Geometry; direction: ResizeDirection };
-
-const snapGeometry = (target: Exclude<SnapTarget, null>): Geometry => {
-  const width = window.innerWidth;
-  const height = window.innerHeight - MENU_BAR_HEIGHT - DOCK_RESERVED_HEIGHT;
-  if (target === "left") return { x: 0, y: MENU_BAR_HEIGHT, width: Math.round(width / 2), height };
-  if (target === "right") return { x: Math.round(width / 2), y: MENU_BAR_HEIGHT, width: Math.round(width / 2), height };
-  return { x: 0, y: MENU_BAR_HEIGHT, width, height };
-};
 
 type WindowProps = { win: WindowState; app: AppDefinition; stackIndex: number; children: ReactNode };
 
@@ -137,8 +163,8 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
   const busyRef = useRef(false);
   const wasMinimizedRef = useRef(win.minimized);
   const [interacting, setInteracting] = useState(false);
-  const [snap, setSnap] = useState<SnapTarget>(null);
-  const snapRef = useRef<SnapTarget>(null);
+  const [snap, setSnap] = useState<Tile | null>(null);
+  const snapRef = useRef<Tile | null>(null);
 
   const focused = wm.focusedId === win.id;
   const minSize = app.minSize ?? { width: 320, height: 220 };
@@ -227,7 +253,7 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
     }
   };
 
-  const setSnapTarget = (target: SnapTarget) => {
+  const setSnapTarget = (target: Tile | null) => {
     if (snapRef.current === target) return;
     snapRef.current = target;
     setSnap(target);
@@ -248,10 +274,14 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
     setInteracting(false);
     const target = snapRef.current;
     setSnapTarget(null);
+    if (interaction.kind === "drag" && interaction.held) return;
     if (target === "fill") {
       if (!win.maximized) wm.toggleMaximize(win.id);
     } else if (target) {
-      wm.setGeometry(win.id, snapGeometry(target));
+      // Going back later puts it where this drag began.
+      const { x, y, width, height } = interaction.origin;
+      wm.setGeometry(win.id, { x, y, width, height });
+      wm.tileWindow(win.id, target);
     } else {
       wm.setGeometry(win.id, liveGeometryRef.current);
     }
@@ -261,25 +291,33 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
     onPointerDown: (event) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest(NO_DRAG)) return;
       event.preventDefault();
-      let origin: Geometry = { x: win.x, y: win.y, width: win.width, height: win.height };
-      if (win.maximized) {
-        // Dragging a zoomed window un-zooms it under the pointer, like macOS.
-        const ratio = event.clientX / window.innerWidth;
-        origin = { ...origin, x: event.clientX - origin.width * ratio, y: MENU_BAR_HEIGHT };
-        wm.setGeometry(win.id, origin);
-      }
-      beginInteraction(event, { kind: "drag", pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin });
+      beginInteraction(event, {
+        kind: "drag", pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, held: true,
+        origin: { x: win.x, y: win.y, width: win.width, height: win.height },
+      });
     },
     onPointerMove: (event) => {
       const interaction = interactionRef.current;
       if (!interaction || interaction.kind !== "drag" || interaction.pointerId !== event.pointerId) return;
       const view = { width: window.innerWidth, height: window.innerHeight };
+      if (interaction.held) {
+        if (Math.hypot(event.clientX - interaction.startX, event.clientY - interaction.startY) < 4) return;
+        interaction.held = false;
+        if (win.maximized || win.before) {
+          // Dragging a zoomed or tiled window gives it its own size back, under the pointer, like macOS.
+          const from = win.maximized ? { x: 0, width: view.width } : win;
+          const size = win.before ?? win;
+          const ratio = (interaction.startX - from.x) / from.width;
+          interaction.origin = { width: size.width, height: size.height, x: interaction.startX - size.width * ratio, y: win.maximized ? MENU_BAR_HEIGHT : win.y };
+          wm.setGeometry(win.id, interaction.origin);
+        }
+      }
       applyLive(clampGeometry({
         ...interaction.origin,
         x: interaction.origin.x + event.clientX - interaction.startX,
         y: interaction.origin.y + event.clientY - interaction.startY,
       }, view));
-      setSnapTarget(event.clientX <= 4 ? "left" : event.clientX >= view.width - 5 ? "right" : event.clientY <= 4 ? "fill" : null);
+      setSnapTarget(tileAt(event.clientX, event.clientY));
     },
     onPointerUp: endInteraction,
     onPointerCancel: endInteraction,
@@ -366,35 +404,49 @@ export function Window({ win, app, stackIndex, children }: WindowProps) {
           ))}
         </div>
       )}
-      {snap && <div className="window-snap-preview" style={(() => { const g = snapGeometry(snap); return { left: g.x, top: g.y, width: g.width, height: g.height }; })()} />}
+      {snap && <div className="window-snap-preview" style={(() => { const g = tileGeometry(snap, app.minSize); return { left: g.x, top: g.y, width: g.width, height: g.height }; })()} />}
     </WindowContext.Provider>
   );
 }
 
 // ─── Phone: full-screen app ──────────────────────────────────────────────────
-/** The transform that shrinks this full-screen app onto its Home Screen icon, or null if there's no icon. */
+const homeIcon = (appId: string) => document.querySelector<HTMLElement>(`.phone-home [data-phone-app="${appId}"] .phone-icon-tile`);
+
+/** The transform that shrinks this full-screen app onto its Home Screen icon, or null if it can't be seen there. */
 function iconPose(appId: string, element: HTMLElement) {
-  const icon = document.querySelector<HTMLElement>(`.phone-home [data-phone-app="${appId}"] .phone-icon-tile`);
-  const box = icon?.getBoundingClientRect();
-  if (!box?.width) return null;
+  const box = homeIcon(appId)?.getBoundingClientRect();
+  return box?.width && box.left >= 0 && box.right <= window.innerWidth ? poseOn(box, box.width * 0.225, element) : null;
+}
+
+/** Turns the Home Screen to the page this app's icon is on, out of sight behind the app, so it has somewhere to go. */
+function turnToIcon(appId: string) {
+  const page = homeIcon(appId)?.closest<HTMLElement>(".phone-home-page");
+  page?.parentElement?.scrollTo({ left: page.offsetLeft, behavior: "instant" });
+}
+
+/** The transform that shrinks a full-screen app onto a rounded box somewhere on the screen. */
+function poseOn(box: DOMRect, radius: number, element: HTMLElement) {
   const width = element.offsetWidth;
   const height = element.offsetHeight;
   const scale = box.width / width;
   // The scale is uniform, so the app keeps its proportions; the clip trims the tall shrunken screen to
-  // the icon's rounded square.
+  // the box.
   const trim = Math.max(0, (height - box.height / scale) / 2);
   return {
     x: box.left + box.width / 2 - width / 2,
     y: box.top + box.height / 2 - height / 2,
     scale,
-    clipPath: `inset(${trim}px 0px ${trim}px 0px round ${(box.width * 0.225) / scale}px)`,
+    clipPath: `inset(${trim}px 0px ${trim}px 0px round ${radius / scale}px)`,
   };
 }
 
 /** An app on a phone: full screen, growing out of its Home Screen icon and shrinking back into it, like
- *  iOS. The home indicator along the bottom closes it. */
-export function MobileWindow({ app, tone, onClose, onOpenApp, children }: {
-  app: AppDefinition; tone: PhoneTone; onClose: () => void; onOpenApp: (appId: AppId) => void; children: ReactNode;
+ *  iOS. Swipe up from the home indicator along the bottom and it follows the finger: let go to go Home, or rest
+ *  there for the app switcher (`onSwitcher`, told where on screen the app was let go of).
+ *
+ *  Closing it leaves it open in the background, hidden: its effects run again each time it comes back. */
+export function MobileWindow({ app, tone, onClose, onOpenApp, onSwitcher, children }: {
+  app: AppDefinition; tone: PhoneTone; onClose: () => void; onOpenApp: (appId: AppId) => void; onSwitcher: (box: DOMRect) => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   const leavingRef = useRef(false);
@@ -402,9 +454,10 @@ export function MobileWindow({ app, tone, onClose, onOpenApp, children }: {
 
   useGSAP(() => {
     const element = ref.current;
+    const entrance = entranceOf(app.id);
     // Hidden tabs pause animation frames: open straight away there rather than stay shrunk on the icon.
-    if (!element || reducedMotion() || document.hidden) return;
-    const pose = iconPose(app.id, element);
+    if (!element || reducedMotion() || document.hidden || entrance?.from === null) return;
+    const pose = entrance?.from ? poseOn(entrance.from.box, entrance.from.radius, element) : iconPose(app.id, element);
     if (!pose) {
       gsap.fromTo(element, { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out", clearProps: "transform,opacity" });
       return;
@@ -413,16 +466,60 @@ export function MobileWindow({ app, tone, onClose, onOpenApp, children }: {
     gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.16, ease: "power1.out", clearProps: "opacity" });
   }, { scope: ref });
 
+  // As the app leaves the screen, however it does: its picture, for the app switcher.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => { if (element) takePicture(app.id, element); };
+  }, [app.id]);
+
+  // A video would play on in the background: pause it, as iOS does.
+  useEffect(() => {
+    const element = ref.current;
+    return () => {
+      if (element && getComputedStyle(element).display === "none") element.querySelectorAll<HTMLMediaElement>("video, audio").forEach((media) => media.pause());
+    };
+  }, []);
+
+  /** Hands over to whatever comes next, then puts the app back full size, ready for next time. In that order: it has to
+   *  be hidden first, or it would flash up at full size. */
+  const finish = (next: () => void) => {
+    const element = ref.current; // Hiding it lets go of the ref.
+    flushSync(() => { setLeaving(false); next(); });
+    leavingRef.current = false;
+    if (element) gsap.set(element, { clearProps: "transform,clipPath,opacity" });
+  };
+
   const goHome = () => {
     const element = ref.current;
     if (leavingRef.current) return;
     leavingRef.current = true;
+    turnToIcon(app.id);
+    if (!element || reducedMotion() || document.hidden) { finish(onClose); return; }
     setLeaving(true);
-    if (!element || reducedMotion() || document.hidden) { onClose(); return; }
+    gsap.killTweensOf(element);
     const pose = iconPose(app.id, element);
-    gsap.timeline({ onComplete: onClose })
+    gsap.timeline({ onComplete: () => finish(onClose) })
       .to(element, { ...(pose ?? { scale: 0.88 }), duration: 0.42, ease: "expo.out" }, 0)
       .to(element, { opacity: 0, duration: 0.2, ease: "power1.in" }, pose ? 0.16 : 0);
+  };
+
+  /** The app in the hand: it shrinks as it's lifted, keeping its bottom edge under the finger. */
+  const follow = (dx: number, lift: number) => {
+    const element = ref.current;
+    if (!element || reducedMotion()) return;
+    const height = element.offsetHeight;
+    const scale = 1 - Math.min(1, lift / height) * 0.62;
+    gsap.killTweensOf(element);
+    gsap.set(element, { x: dx * 0.6, y: (height / 2) * (1 - scale) - lift, scale, clipPath: `inset(0px 0px 0px 0px round ${Math.min(44, lift * 0.6) / scale}px)` });
+  };
+  const putBack = () => {
+    if (ref.current) gsap.to(ref.current, { x: 0, y: 0, scale: 1, clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.35, ease: "power3.out", clearProps: "transform,clipPath" });
+  };
+  const openSwitcher = () => {
+    const element = ref.current;
+    if (!element || leavingRef.current) return;
+    const box = element.getBoundingClientRect();
+    finish(() => onSwitcher(box));
   };
   // Back (Android's back gesture, or the browser's back swipe) goes home too, once the app's own pages are
   // closed. An app on its way home has no more Back to take.
@@ -443,11 +540,11 @@ export function MobileWindow({ app, tone, onClose, onOpenApp, children }: {
   };
   return (
     <WindowContext.Provider value={context}>
-      <section ref={ref} className={`app-window is-mobile is-focused ${app.windowClassName ?? ""}`} aria-label={`${app.name} app`}>
+      <section ref={ref} className={`app-window is-mobile is-focused ${app.windowClassName ?? ""}`} data-phone-window={app.id} aria-label={`${app.name} app`}>
         {children}
       </section>
       {/* Drawn by the "system", not the app: it stays put while the app zooms, and goes as soon as you head home. */}
-      {!leaving && <HomeIndicator tone={tone} onHome={goHome} />}
+      {!leaving && <HomeIndicator tone={tone} onHome={goHome} onLift={follow} onPutBack={putBack} onSwitcher={openSwitcher} hint="Swipe up to go Home. Hold for the app switcher" />}
     </WindowContext.Provider>
   );
 }

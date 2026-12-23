@@ -1,0 +1,343 @@
+/*
+ * What opens over the phone's Home Screen: an icon's shortcuts, the app switcher, Spotlight's results, and the slider
+ * that powers the phone off (components/phone-quick-actions, -switcher, -search and -power). Phone only, like phone.css,
+ * which these build on.
+ */
+
+.phone-app { -webkit-touch-callout: none; }
+
+/* A swipe up from the Dock opens the app switcher, so the browser mustn't take it. */
+.phone-dock { touch-action: none; }
+
+/* ─── Shortcuts ──────────────────────────────────────────────────────────── */
+/* The Home Screen blurs, the icon stays sharp on top of it, and the menu grows out of the icon. */
+.phone-quick { position: fixed; inset: 0; z-index: 2; }
+
+.phone-quick-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.16);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: phone-fade-in 0.22s ease backwards;
+  transition: opacity 0.16s ease;
+}
+
+.phone-quick-icon { position: absolute; animation: phone-quick-lift 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.3) both; transition: opacity 0.16s ease; }
+.phone-quick-icon .phone-icon-tile { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3); }
+
+@keyframes phone-quick-lift { to { transform: scale(1.08); } }
+
+.phone-quick-menu {
+  position: absolute;
+  overflow: hidden;
+  padding: 6px;
+  border-radius: 26px;
+  outline: none;
+  background: rgba(248, 248, 250, 0.78);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.7), 0 16px 50px rgba(0, 0, 0, 0.24);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  backdrop-filter: blur(30px) saturate(1.8);
+  color: #000;
+  animation: phone-quick-in 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.12) backwards;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+:root[data-theme="dark"] .phone-quick-menu { background: rgba(44, 44, 48, 0.74); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 16px 50px rgba(0, 0, 0, 0.5); color: #fff; }
+
+@keyframes phone-quick-in { from { opacity: 0; transform: scale(0.3); } }
+
+.phone-quick.is-leaving :is(.phone-quick-backdrop, .phone-quick-icon) { opacity: 0; }
+.phone-quick.is-leaving .phone-quick-menu { opacity: 0; transform: scale(0.6); }
+
+.phone-quick-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-quick-item svg { flex-shrink: 0; }
+.phone-quick-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-quick-item:is(:active, [data-over]) { background: rgba(120, 120, 128, 0.2); }
+.phone-quick-item:focus { outline: none; }
+.phone-quick-item:focus-visible { background: rgba(120, 120, 128, 0.2); }
+/* The last one is about the portfolio rather than the app: a line sets it apart. */
+.phone-quick-item.is-apart { position: relative; margin-top: 11px; }
+.phone-quick-item.is-apart::before { content: ""; position: absolute; inset: -6px 14px auto; height: 0.5px; background: currentColor; opacity: 0.2; }
+
+/* ─── App switcher ───────────────────────────────────────────────────────── */
+.phone-switcher {
+  --card-scale: 0.66;
+  --card-gap: 18px;
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  outline: none;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.3);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 0.22s ease;
+  animation: phone-fade-in 0.25s ease backwards;
+}
+
+.phone-switcher.is-leaving { opacity: 0; }
+
+/* Half a screen less half a card at each end, so the first and last cards can sit in the middle. */
+.phone-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: var(--card-gap);
+  height: 100%;
+  padding: 26px calc(50vw * (1 - var(--card-scale))) 0;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.phone-switcher-row::-webkit-scrollbar { display: none; }
+
+.phone-card { position: relative; flex-shrink: 0; width: calc(100vw * var(--card-scale)); scroll-snap-align: center; }
+
+.phone-card-title { --phone-icon: 27px; display: flex; align-items: center; gap: 8px; height: 30px; margin: 0 0 10px 8px; }
+.phone-card-title .phone-icon-tile { box-shadow: none; }
+.phone-card-title strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); }
+
+.phone-card-screen {
+  position: relative;
+  display: block;
+  width: calc(100vw * var(--card-scale));
+  height: calc(100dvh * var(--card-scale));
+  padding: 0;
+  border: 0;
+  border-radius: 30px;
+  overflow: hidden;
+  background: var(--phone-app-bg);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.36);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  touch-action: pan-x;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-card-screen:focus { outline: none; }
+.phone-card-screen:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* The app's picture is as big as the app itself, shrunk to the card. */
+.phone-picture { --phone-icon: 76px; position: absolute; inset: 0; display: grid; place-items: center; }
+
+.phone-picture > .app-window.is-mobile {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: auto;
+  width: 100vw;
+  height: 100dvh;
+  transform: scale(var(--card-scale));
+  transform-origin: 0 0;
+}
+
+.phone-picture *,
+.phone-picture *::before,
+.phone-picture *::after { animation: none !important; transition: none !important; }
+
+/* Stands in for a page embedded in an app, which would load all over again in the picture. */
+.phone-picture-page { background: rgba(127, 127, 127, 0.14); }
+
+.phone-switcher-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 600; pointer-events: none; }
+
+/* ─── Spotlight's results ────────────────────────────────────────────────── */
+.phone-search { padding-bottom: 0; }
+
+/* Out to the edges of the screen, so nothing is cut off beside the rows while it scrolls. */
+.phone-search-results {
+  flex: 1;
+  min-height: 0;
+  margin: 6px calc(-1 * var(--phone-gutter)) 0;
+  padding: 0 var(--phone-gutter) 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.phone-search-results::-webkit-scrollbar { display: none; }
+
+/* The browser's own clear button, drawn like iOS's. */
+.phone-search-bar input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  background: rgba(255, 255, 255, 0.66);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath fill-rule='evenodd' d='M8.5 0a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17ZM5.6 4.6l-1 1 2.9 2.9-2.9 2.9 1 1 2.9-2.9 2.9 2.9 1-1-2.9-2.9 2.9-2.9-1-1-2.9 2.9-2.9-2.9Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath fill-rule='evenodd' d='M8.5 0a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17ZM5.6 4.6l-1 1 2.9 2.9-2.9 2.9 1 1 2.9-2.9 2.9 2.9 1-1-2.9-2.9 2.9-2.9-1-1-2.9 2.9-2.9-2.9Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.phone-search-results section:first-child h2,
+.phone-search-results > h2:first-child { margin-top: 18px; }
+
+.phone-results { overflow: hidden; margin: 0; padding: 0; border-radius: 24px; background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.24); list-style: none; }
+.phone-results.is-suggested { margin-top: 26px; }
+
+.phone-result {
+  --phone-icon: 38px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 9px 14px 9px 12px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-result:active { background: rgba(255, 255, 255, 0.14); }
+.phone-result:focus { outline: none; }
+.phone-result:focus-visible { background: rgba(255, 255, 255, 0.18); }
+.phone-results li + li .phone-result::before { content: ""; position: absolute; inset: 0 14px auto 62px; height: 0.5px; background: rgba(255, 255, 255, 0.24); }
+.phone-result .phone-icon-tile { box-shadow: none; }
+.phone-result > span:not(.phone-icon-tile, .phone-result-glyph, .project-icon) { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.phone-result :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-result strong { font-size: 16px; font-weight: 600; line-height: 20px; }
+.phone-result small { font-size: 13px; line-height: 17px; color: rgba(255, 255, 255, 0.7); }
+.phone-result > svg { flex-shrink: 0; opacity: 0.55; }
+.phone-result > img { flex-shrink: 0; width: 38px; height: 38px; border-radius: 9px; object-fit: cover; }
+.phone-result > img.is-wide { width: 58px; }
+.phone-result-glyph { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 9px; }
+
+/* ─── Power off ──────────────────────────────────────────────────────────── */
+.phone-cc { padding-top: calc(var(--phone-status-h) + 52px); }
+
+.phone-cc-power {
+  position: absolute;
+  top: calc(var(--phone-status-h) + 2px);
+  right: max(20px, calc((100vw - 328px) / 2 - 4px));
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  transition: scale 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-power {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--phone-status-h) + 52px) 36px 66px;
+  background: rgba(20, 20, 24, 0.5);
+  -webkit-backdrop-filter: blur(28px) saturate(1.3);
+  backdrop-filter: blur(28px) saturate(1.3);
+  color: #fff;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 0.22s ease;
+  animation: phone-fade-in 0.25s ease backwards;
+}
+
+.phone-power.is-leaving { opacity: 0; }
+
+.phone-power-track {
+  --knob: 66px;
+  position: relative;
+  width: min(100%, 320px);
+  height: calc(var(--knob) + 10px);
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28);
+}
+
+/* The words shimmer, and fade as the knob reaches them. */
+.phone-power-label {
+  position: absolute;
+  inset: 0 0 0 var(--knob);
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  font-weight: 500;
+  color: transparent;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.6) 35%, #fff 50%, rgba(255, 255, 255, 0.6) 65%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: calc(1 - var(--slid) * 2.4);
+  animation: phone-power-shimmer 2.6s linear infinite;
+}
+
+@keyframes phone-power-shimmer { from { background-position: 125% 0; } to { background-position: -25% 0; } }
+
+.phone-power-knob {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: #fff;
+  color: #ff3b30;
+  transform: translateX(calc((min(100vw - 72px, 320px) - var(--knob) - 10px) * var(--slid)));
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);
+  touch-action: none;
+}
+
+.phone-power-track.is-held .phone-power-knob { transition: none; }
+.phone-power-knob:focus { outline: none; }
+.phone-power-knob:focus-visible { outline: 3px solid rgba(255, 255, 255, 0.7); outline-offset: 3px; }
+
+.phone-power-cancel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-power-cancel span { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3); }
+.phone-power-cancel:active span { background: rgba(255, 255, 255, 0.34); }
+.phone-power-cancel:focus { outline: none; }
+.phone-power-cancel:focus-visible span { outline: 2px solid #fff; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-quick *,
+  .phone-switcher,
+  .phone-power,
+  .phone-power-label { animation: none; transition: none; }
+  .phone-power-label { color: #fff; background: none; }
+}
