@@ -1,9 +1,14 @@
 "use client";
 
-import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover } from "@/components/menus/base";
+import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover, SubMenu } from "@/components/menus/base";
 import { useWindowManager } from "@/components/window-manager/store";
 import { getApp } from "@/constants/apps";
 import { MAX_DESKTOPS } from "@/lib/desktops";
+import { TILE_NAMES, type Tile } from "@/lib/tiling";
+
+/** The tiles in Move & Resize, with the shortcuts os-experience gives them. */
+const HALVES: [Tile, string][] = [["left", "⌃⌥←"], ["right", "⌃⌥→"], ["top", "⌃⌥↑"], ["bottom", "⌃⌥↓"]];
+const QUARTERS: Tile[] = ["top-left", "top-right", "bottom-left", "bottom-right"];
 
 type WindowMenuProps = { left: number; onClose: () => void };
 
@@ -25,6 +30,18 @@ export default function WindowMenu({ left, onClose }: WindowMenuProps) {
         <MenuItem disabled={!focused} shortcut="⌥M" onClick={() => focused && run(() => wm.minimizeWindow(focused.id))}>Minimize</MenuItem>
         <MenuItem disabled={!focused} onClick={() => focused && run(() => wm.toggleMaximize(focused.id))}>{focused?.maximized ? "Restore" : "Zoom"}</MenuItem>
         <MenuItem disabled={!focused} shortcut="⌥W" onClick={() => focused && run(() => wm.closeWindow(focused.id))}>Close Window</MenuItem>
+      </MenuItemGroup>
+      <MenuDivider />
+      <MenuItemGroup>
+        <MenuItem disabled={!focused || focused.maximized} shortcut="⌃⌥F" onClick={() => focused && run(() => wm.toggleMaximize(focused.id))}>Fill</MenuItem>
+        <MenuItem disabled={!focused} shortcut="⌃⌥C" onClick={() => focused && run(() => wm.centerWindow(focused.id))}>Center</MenuItem>
+        <SubMenu label="Move & Resize" disabled={!focused}>
+          <MenuItemGroup>{HALVES.map(([tile, shortcut]) => <MenuItem key={tile} shortcut={shortcut} onClick={() => focused && run(() => wm.tileWindow(focused.id, tile))}>{TILE_NAMES[tile]}</MenuItem>)}</MenuItemGroup>
+          <MenuDivider />
+          <MenuItemGroup>{QUARTERS.map((tile) => <MenuItem key={tile} onClick={() => focused && run(() => wm.tileWindow(focused.id, tile))}>{TILE_NAMES[tile]}</MenuItem>)}</MenuItemGroup>
+          <MenuDivider />
+          <MenuItemGroup><MenuItem disabled={!focused?.before} onClick={() => focused && run(() => wm.untileWindow(focused.id))}>Return to Previous Size</MenuItem></MenuItemGroup>
+        </SubMenu>
       </MenuItemGroup>
       <MenuDivider />
       <MenuItemGroup>

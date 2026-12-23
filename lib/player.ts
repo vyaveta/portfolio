@@ -54,11 +54,14 @@ const PLAYBACK_EVENT = "portfolio:playback";
 
 export const announcePlayback = (source: string) => window.dispatchEvent(new CustomEvent(PLAYBACK_EVENT, { detail: source }));
 
-/** Runs `pause` when something other than `source` starts playing. */
+/** Runs `pause` when something other than `source` starts playing. Returns a function that stops listening. */
+export function onOthersPlaying(source: string, pause: () => void) {
+  const onPlayback = (event: Event) => { if ((event as CustomEvent<string>).detail !== source) pause(); };
+  window.addEventListener(PLAYBACK_EVENT, onPlayback);
+  return () => window.removeEventListener(PLAYBACK_EVENT, onPlayback);
+}
+
+/** The same, for as long as a component is on screen. */
 export function usePauseWhenOthersPlay(source: string, pause: () => void) {
-  useEffect(() => {
-    const onPlayback = (event: Event) => { if ((event as CustomEvent<string>).detail !== source) pause(); };
-    window.addEventListener(PLAYBACK_EVENT, onPlayback);
-    return () => window.removeEventListener(PLAYBACK_EVENT, onPlayback);
-  }, [source, pause]);
+  useEffect(() => onOthersPlaying(source, pause), [source, pause]);
 }

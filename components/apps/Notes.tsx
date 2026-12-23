@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { usePlaceRequest } from "@/lib/places";
 import { EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
 
 // ─── Data ────────────────────────────────────────────────────────────────────
@@ -199,6 +200,8 @@ export default function Notes() {
     if (mobile) setMobileView("editor");
     requestAnimationFrame(() => titleRef.current?.focus());
   };
+  // "New Note" from the shortcuts on Notes' icon.
+  usePlaceRequest("notes", (place) => { if (place === "new") createNote(); });
 
   /** Moves a note to Recently Deleted, or removes it for good from there. */
   const deleteNote = (note: Note) => {

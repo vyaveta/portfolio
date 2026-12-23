@@ -1,7 +1,8 @@
 "use client";
 
 // Runs for the whole session, whether or not the Clock app is open: checks alarms and the timer every
-// second, plays the chosen sound when one is due, and shows a macOS-style alert to stop or snooze it.
+// second, plays the chosen sound when one is due, and shows a macOS-style alert to stop or snooze it. (On a phone
+// the Dynamic Island opens to show that instead.)
 
 import { useEffect } from "react";
 import Image from "next/image";
@@ -11,7 +12,7 @@ import { playTune } from "@/lib/tunes";
 /** Stop ringing on its own after this long, like macOS does. */
 const MAX_RING_MS = 5 * 60_000;
 
-export default function ClockService({ onRing }: { onRing?: (ringing: Ringing) => void }) {
+export default function ClockService({ showAlert, onRing }: { showAlert: boolean; onRing?: (ringing: Ringing) => void }) {
   const { ringing } = useClockState();
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function ClockService({ onRing }: { onRing?: (ringing: Ringing) =
     return () => { stop(); window.clearTimeout(giveUp); };
   }, [ringing]);
 
-  if (!ringing) return null;
+  if (!ringing || !showAlert) return null;
   return (
     <div className="clock-alert" role="alertdialog" aria-label={`${ringing.title} ${ringing.subtitle}`}>
       <Image src="/img/icons/clock.png" alt="" width={40} height={40} />

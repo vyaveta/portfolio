@@ -66,6 +66,8 @@ export type Settings = {
   dockMagnificationAmount: number;
   showWidgets: boolean;
   showDesktopIcons: boolean;
+  /** The order of the icons on the desktop. */
+  desktopSort: "none" | "name" | "kind";
   /** Skip the boot animation and sign-in on the next visit. */
   skipStartup: boolean;
   /** Panel System Settings opens on. */
@@ -88,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dockMagnificationAmount: 0.55,
   showWidgets: true,
   showDesktopIcons: true,
+  desktopSort: "none",
   skipStartup: false,
   settingsPanel: "appearance",
 };
@@ -152,3 +155,5 @@ export function useIsDark(): boolean {
 
 /** Settings right now, outside React (for event handlers and one-off checks after mount). */
 export const getSettings = (): Settings => read();
+/** Calls `listener` whenever a setting changes, outside React. Returns a function that stops it. */
+export const onSettingsChange = subscribe;

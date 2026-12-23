@@ -147,7 +147,7 @@ function buildFacts(): Fact[] {
   facts.push(
     { id: "site", text: siteStack, tags: "site website portfolio built made technology stack framework code how", say: () => siteStack, source: "This site", chips: ["Open his GitHub"] },
     { id: "apps", text: `This portfolio is a macOS-style desktop with ${apps.length} apps: ${apps.join(", ")}.`, tags: "apps applications what is on this site desktop dock launchpad spotlight explore", say: () => `This portfolio is a macOS-style desktop with ${apps.length} apps: ${listJoin(apps)}.`, source: "This site" },
-    { id: "shortcuts", text: "Keyboard shortcuts on this desktop: F3 is Mission Control and shows every open window and the desktops, Control with the left or right arrow switches desktops, F4 is Launchpad, Command or Control with Space is Spotlight, Option Space is Siri, Option W closes the window, Option M minimizes it.", tags: "keyboard shortcuts keys hotkeys mission control expose all windows overview desktops spaces switch f3 f4 launchpad spotlight", say: () => "Shortcuts: F3 is Mission Control (every open window and your desktops), Ctrl + ← or → switches desktops, F4 is Launchpad, ⌘ or Ctrl + Space is Spotlight, ⌥ Space is me, ⌥ W closes a window and ⌥ M minimizes it.", source: "This site", chips: ["Open Mission Control"] },
+    { id: "shortcuts", text: "Keyboard shortcuts on this desktop: F3 is Mission Control and shows every open window and the desktops, Control with the left or right arrow switches desktops, F4 is Launchpad, Command or Control with Space is Spotlight, Option Space is Siri, Option W closes the window, Option M minimizes it, Control Option with an arrow tiles it to half the screen. The Help menu lists them all.", tags: "keyboard shortcuts keys hotkeys mission control expose all windows overview desktops spaces switch f3 f4 launchpad spotlight tile snap half", say: () => "Shortcuts: F3 is Mission Control (every open window and your desktops), Ctrl + ← or → switches desktops, F4 is Launchpad, ⌘ or Ctrl + Space is Spotlight, ⌥ Space is me, ⌥ W closes a window, ⌥ M minimizes it, and ⌃⌥ with an arrow tiles it to half the screen. Help → Keyboard Shortcuts, in the menu bar, has them all.", source: "This site", chips: ["Open Mission Control"] },
     { id: "siri", text: "I'm Siri, a small assistant that runs in your browser, with no AI model and no server.", tags: "siri assistant private privacy local offline ai internet chatgpt gpt openai llm gemini claude chatbot", say: () => "I'm a small assistant that runs entirely in your browser: no AI model, no server, and nothing you ask leaves this page.", source: "This site" },
   );
 
@@ -192,9 +192,10 @@ const BARE_TELLING = 2.5;
 
 export const aboutHim = (question: string) => /\b(he|him|his|himself|adwaith|kalabham|vinod|you|your|yours|portfolio|resume|cv)\b/i.test(question);
 
-/** "What is TypeScript?", "explain cron jobs", "how does Redux work?": asking for an explanation, which Siri can't give. */
+/** "What is TypeScript?", "explain cron jobs", "how does Redux work?": asking for an explanation, which Siri can't give.
+ *  ("What are the keyboard shortcuts?" isn't: those are this desktop's.) */
 export const isDefinition = (question: string) =>
-  !aboutHim(question) && /^(what (is|are) (an? |the )?\S+( \S+){0,3}|explain\b.*|define\b.*|what does \S+( \S+){0,2} mean|how (does|do) .+ work|meaning of .+)$/.test(question.trim());
+  !aboutHim(question) && !/\bshortcuts?\b/i.test(question) && /^(what (is|are) (an? |the )?\S+( \S+){0,3}|explain\b.*|define\b.*|what does \S+( \S+){0,2} mean|how (does|do) .+ work|meaning of .+)$/.test(question.trim());
 
 /** What the question is anchored to: a name from his story, or just "he"/"his". */
 export function anchorOf(question: string, named: boolean): Anchor {

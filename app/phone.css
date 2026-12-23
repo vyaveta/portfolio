@@ -1,5 +1,5 @@
 /*
- * The phone layout, dressed as an iPhone (iOS 26 / Liquid Glass): status bar and Dynamic Island, Lock
+ * The phone layout, dressed as an iPhone (iOS 26 / Liquid Glass): status bar (the Dynamic Island is in island.css), Lock
  * Screen, Home Screen, Spotlight, the home indicator, and full-screen apps (components/phone.tsx).
  *
  * Phone only. The phone-* classes are rendered only on phone-sized screens, and the app rules are scoped
@@ -60,12 +60,14 @@ button.phone-status-side { pointer-events: auto; }
 .phone-status-side:focus { outline: none; }
 .phone-status-side:focus-visible { outline: 2px solid currentColor; outline-offset: -9px; border-radius: 16px; }
 
-.phone-island {
-  width: 122px;
-  height: 35px;
-  border-radius: 20px;
-  background: #000;
-}
+/* Room for the Dynamic Island, which is drawn above every screen (island.css) and says how wide it is. */
+.phone-island { width: var(--phone-island-w, 122px); height: 35px; transition: width 0.5s cubic-bezier(0.3, 1.28, 0.42, 1); }
+
+/* A wide island leaves less room beside it: the signal goes first, then Wi-Fi. An open one covers the bar. */
+.phone-status-side { container-type: inline-size; transition: opacity 0.2s ease; }
+@container (max-width: 74px) { .phone-signal { display: none; } }
+@container (max-width: 52px) { .phone-wifi { display: none; } .phone-status-side time { font-size: 15px; } }
+:root[data-island-open] .phone-status-side { opacity: 0; }
 
 .phone-signal { width: 17px; height: 11px; }
 .phone-wifi { width: 16px; height: 12px; }
@@ -312,56 +314,6 @@ button.phone-status-side { pointer-events: auto; }
   .phone-welcome-line > span { animation: none; }
 }
 
-/* ─── Dynamic Island alerts ──────────────────────────────────────────────── */
-/* The island grows sideways and down to show a short message, as iOS does for Silent Mode, then shrinks
-   back into itself. */
-.phone-island-alert {
-  position: fixed;
-  top: calc((var(--phone-status-h) - 35px) / 2);
-  left: 50%;
-  z-index: 300;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(264px, calc(100vw - 32px));
-  height: 44px;
-  padding: 0 18px 0 8px;
-  overflow: hidden;
-  border-radius: 22px;
-  background: #000;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.1px;
-  white-space: nowrap;
-  translate: -50% 0;
-  pointer-events: none;
-  animation: phone-island-grow 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both;
-}
-
-.phone-island-alert > * { animation: phone-fade-in 0.2s 0.15s ease both; }
-.phone-island-alert.is-leaving { animation: phone-island-shrink 0.32s cubic-bezier(0.4, 0, 0.6, 1) both; }
-.phone-island-alert.is-leaving > * { animation: phone-fade-out 0.12s ease both; }
-
-.phone-island-alert-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #0a84ff;
-}
-
-@keyframes phone-island-grow { from { width: 122px; height: 35px; border-radius: 20px; } }
-@keyframes phone-island-shrink { to { width: 122px; height: 35px; border-radius: 20px; } }
-@keyframes phone-fade-out { to { opacity: 0; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .phone-island-alert,
-  .phone-island-alert > * { animation: none; }
-}
-
 /* The phone never scrolls the page itself: keep the browser's pull-to-refresh (which would reload the
    whole "phone") and its overscroll glow out of every swipe. */
 @media (max-width: 700px) {
@@ -388,6 +340,7 @@ button.phone-status-side { pointer-events: auto; }
 
 .phone-search-bar label {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -432,8 +385,6 @@ button.phone-status-side { pointer-events: auto; }
   row-gap: 18px;
 }
 
-.phone-search-empty { margin-top: 40px; text-align: center; font-size: 15px; color: rgba(255, 255, 255, 0.72); }
-
 /* ─── Lock Screen ────────────────────────────────────────────────────────── */
 .phone-lock {
   position: fixed;
@@ -466,14 +417,12 @@ button.phone-status-side { pointer-events: auto; }
   pointer-events: none;
 }
 
-.phone-lock-padlock { position: relative; margin-top: calc(var(--phone-status-h) + 4px); opacity: 0.9; }
-
 .phone-lock-clock {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: 6px;
+  margin-top: calc(var(--phone-status-h) + 22px);
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
 }
 
@@ -495,7 +444,10 @@ button.phone-status-side { pointer-events: auto; }
   display: flex;
   justify-content: space-between;
   padding: 0 46px;
+  transition: opacity 0.25s ease, visibility 0.25s;
 }
+
+.phone-lock-controls.is-hidden { visibility: hidden; opacity: 0; }
 
 .phone-lock-controls button {
   display: grid;
@@ -569,7 +521,7 @@ button.phone-status-side { pointer-events: auto; }
 }
 
 /* Notifications gather at the bottom, above the Flashlight and Camera buttons, and scroll when there
-   are many. */
+   are many. The buttons fade out while any are passing over them, and come back at the end of the list. */
 .phone-cover-list {
   position: relative;
   display: flex;
@@ -771,12 +723,17 @@ button.phone-status-side { pointer-events: auto; }
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 18px 16px 20px;
-  text-align: left;
+  min-width: 0;
+  padding: 14px 10px 10px;
 }
 
-.phone-cc-media strong { font-size: 15px; font-weight: 600; opacity: 0.85; }
-.phone-cc-media-controls { display: flex; align-items: center; justify-content: space-around; opacity: 0.5; }
+.phone-cc-media .np-song { --np-cover: 40px; gap: 9px; padding: 0 4px; }
+.phone-cc-media .np-song strong { font-size: 14px; line-height: 18px; }
+.phone-cc-media .np-song small { font-size: 13px; line-height: 17px; }
+.phone-cc-media .np-transport { justify-content: space-between; gap: 0; }
+/* The narrowest phones have no room here for three full-size buttons, so they share what there is. */
+.phone-cc-media .np-transport button { flex: 0 1 44px; min-width: 0; }
+.phone-cc-media-empty { padding: 4px 6px; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 600; text-align: left; opacity: 0.85; }
 
 .phone-cc-round { display: grid; place-items: center; border-radius: 50%; }
 .phone-cc-round.is-on { background: #fff; color: #000; }
@@ -825,8 +782,8 @@ button.phone-status-side { pointer-events: auto; }
 .phone-cc-focus.is-on { background: #fff; color: #000; }
 .phone-cc-focus.is-on .phone-cc-focus-icon { background: #5e5ce6; color: #fff; }
 .phone-cc-focus-label { display: flex; flex-direction: column; min-width: 0; }
-.phone-cc-focus-label strong { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
-.phone-cc-focus-label small { font-size: 12px; opacity: 0.6; }
+.phone-cc-focus-label strong { font-size: 14px; font-weight: 600; line-height: 17px; }
+.phone-cc-focus-label small { font-size: 12px; line-height: 15px; opacity: 0.6; }
 
 @media (prefers-reduced-motion: reduce) {
   .phone-cover,

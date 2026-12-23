@@ -26,19 +26,24 @@ type Phase = "idle" | "listening" | "thinking";
 
 type SiriProps = {
   show: boolean;
+  /** Something to answer as she opens, passed on from Spotlight. */
+  question?: string;
   onClose: () => void;
   onAction: (action: SiriAction) => void;
 };
 
-export default function Siri({ show, onClose, onAction }: SiriProps) {
+export default function Siri({ show, question = "", onClose, onAction }: SiriProps) {
   if (!show) return null;
-  return <SiriPanel onClose={onClose} onAction={onAction} />;
+  return <SiriPanel key={question} question={question} onClose={onClose} onAction={onAction} />;
 }
 
-function SiriPanel({ onClose, onAction }: Omit<SiriProps, "show">) {
-  const [phase, setPhase] = useState<Phase>("idle");
+/** A short pause, so the answer doesn't snap in before the question registers. */
+const THINKING_MS = 450;
+
+function SiriPanel({ question, onClose, onAction }: Omit<SiriProps, "show"> & { question: string }) {
+  const [phase, setPhase] = useState<Phase>(question ? "thinking" : "idle");
   const [query, setQuery] = useState("");
-  const [heard, setHeard] = useState("");
+  const [heard, setHeard] = useState(question);
   const [reply, setReply] = useState<SiriReply | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<Recognition | null>(null);
@@ -58,26 +63,35 @@ function SiriPanel({ onClose, onAction }: Omit<SiriProps, "show">) {
     };
   }, []);
 
+  const respond = (asked: string, spoken: boolean) => {
+    const result = answer(asked);
+    setReply(result);
+    setPhase("idle");
+    result.actions?.forEach(onAction);
+    // Like Siri, answer out loud when asked out loud.
+    if (spoken && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(result.text.replace(/•/g, "")));
+    }
+  };
+
   const ask = (text: string, spoken = false) => {
-    const question = text.trim();
-    if (!question) return;
-    setHeard(question);
+    const asked = text.trim();
+    if (!asked) return;
+    setHeard(asked);
     setQuery("");
     setReply(null);
     setPhase("thinking");
-    // A short pause so the answer doesn't snap in before the question registers.
-    window.setTimeout(() => {
-      const result = answer(question);
-      setReply(result);
-      setPhase("idle");
-      result.actions?.forEach(onAction);
-      // Like Siri, answer out loud when asked out loud.
-      if (spoken && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(result.text.replace(/•/g, "")));
-      }
-    }, 450);
+    window.setTimeout(() => respond(asked, spoken), THINKING_MS);
   };
+
+  const respondRef = useRef(respond);
+  useEffect(() => { respondRef.current = respond; });
+  useEffect(() => {
+    if (!question) return;
+    const timer = window.setTimeout(() => respondRef.current(question, false), THINKING_MS);
+    return () => window.clearTimeout(timer);
+  }, [question]);
 
   const listen = () => {
     const Recognition = getRecognition();

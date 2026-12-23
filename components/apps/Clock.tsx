@@ -9,6 +9,7 @@ import {
   resumeTimer, saveAlarm, startStopwatch, startTimer, stopStopwatch, stopwatchElapsed, timerLeft, toggleAlarm, updateClock, useClockState,
   type Alarm,
 } from "@/lib/clock";
+import { usePlaceRequest } from "@/lib/places";
 import { playTune, useTunes } from "@/lib/tunes";
 import PopUpButton from "@/components/popup-button";
 
@@ -427,6 +428,8 @@ function Timers() {
 export default function Clock() {
   const { mobile } = useWindow();
   const [tab, setTab] = useState<Tab>("world");
+  // The Dynamic Island and the shortcuts on Clock's icon open it at a tab.
+  usePlaceRequest("clock", (place) => { if (TABS.some((item) => item.id === place)) setTab(place as Tab); });
   const [addingCity, setAddingCity] = useState(false);
   const [editing, setEditing] = useState<{ alarm: Alarm; isNew: boolean } | null>(null);
   const canAdd = tab === "world" || tab === "alarms";

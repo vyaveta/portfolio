@@ -1,36 +1,36 @@
 "use client";
 
-// The portfolio on a phone, dressed as an iPhone: the status bar with the Dynamic Island and its alerts, the Lock
-// Screen, the Home Screen (the welcome greeting and widgets, pages you swipe between, a Dock), Spotlight search
-// (tap the Search pill or pull the Home Screen down), and the home indicator that leads back home.
+// The portfolio on a phone, dressed as an iPhone: the status bar, the Lock Screen, the Home Screen (the welcome
+// greeting and widgets, pages you swipe between, a Dock), and the home indicator that leads back home. The rest of the
+// phone has files of its own: the Dynamic Island (phone-island), Spotlight (phone-search), the shortcuts on an app's
+// icon (phone-quick-actions), the app switcher (phone-switcher), and Notification and Control Center (phone-panels).
 // Only the phone layout uses this file; the laptop view never renders it.
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type TouchEvent, type UIEvent, type WheelEvent } from "react";
-import { Camera, Flashlight, Lock, Search } from "lucide-react";
+import { Camera, Flashlight, Search } from "lucide-react";
+import { AppButton } from "@/components/phone-icon";
+import { LiveActivities } from "@/components/phone-island";
+import PhoneQuickActions from "@/components/phone-quick-actions";
 import CalendarWidget from "@/components/widgets/calendar-widget";
 import ClockWidget from "@/components/widgets/clock-widget";
 import { useBattery } from "@/components/widgets/use-battery";
 import { useClock } from "@/components/widgets/use-clock";
-import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
-import { useSettings } from "@/lib/settings";
+import { appActions, type AppAction } from "@/lib/app-actions";
+import { reducedMotion } from "@/lib/motion";
+import { useIsDark, useSettings } from "@/lib/settings";
+import { toggleTorch, useTorch } from "@/lib/torch";
 import { PHONE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
 
 export type PhoneTone = "light" | "dark";
 
 /** The Dock. On iOS, apps in the Dock don't also appear on the Home Screen pages. */
 const DOCK: AppId[] = ["finder", "safari", "spotify", "contact"];
-/** What Spotlight suggests before you type, like Siri Suggestions. */
-const SUGGESTIONS: AppId[] = ["contact", "finder", "notes", "terminal"];
-/** Names that are different on an iPhone. */
-const PHONE_LABELS: Partial<Record<AppId, string>> = { "system-settings": "Settings" };
 /** Apps that stay dark in Light appearance, so the status bar and home indicator over them are white. */
 const DARK_APPS: AppId[] = ["calculator", "spotify", "terminal", "player"];
 
 /** White glyphs over the Home Screen and dark apps, black over light ones, like iOS. */
 export const phoneTone = (appId: AppId | null, dark: boolean): PhoneTone =>
   !appId || dark || DARK_APPS.includes(appId) ? "light" : "dark";
-
-const labelFor = (app: AppDefinition) => PHONE_LABELS[app.id] ?? app.desktopLabel ?? app.name;
 
 const apps = (ids: AppId[]) => ids.map(getApp).filter((app): app is AppDefinition => Boolean(app));
 
@@ -39,45 +39,6 @@ export function shortTime(date: Date) {
   const cycle = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hourCycle ?? "h12";
   const hours = cycle === "h12" || cycle === "h11" ? date.getHours() % 12 || 12 : String(date.getHours()).padStart(2, "0");
   return `${hours}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-// ─── App icons ───────────────────────────────────────────────────────────────
-type Tile = { background?: string; scale?: number; glyph?: string; /** The shape the glyph is cut from, when the app's own icon (laptop) is in full colour. */ mask?: string };
-
-/** iOS icons fill their rounded square. The macOS artwork here sits in the middle 80% of its image, so
- *  the tile zooms it to fill (CSS default); a few logos and glyphs sit on a tile of their own instead. */
-const TILES: Partial<Record<AppId, Tile>> = {
-  contact: { background: "#a27c4b", scale: 1.2 },
-  spotify: { background: "#000", scale: 0.72 },
-  resume: { background: "#fff", glyph: "#e5322d", mask: "/img/icons/sf-icons/pdf.svg" },
-};
-
-export function AppIcon({ app }: { app: AppDefinition }) {
-  const tile = TILES[app.id] ?? {};
-  const style = { background: tile.background, "--icon-scale": tile.scale } as CSSProperties;
-  if (tile.glyph) {
-    const mask = `url("${tile.mask ?? app.icon}")`;
-    return (
-      <span className="phone-icon-tile" style={style}>
-        <span className="phone-icon-glyph" style={{ background: tile.glyph, maskImage: mask, WebkitMaskImage: mask }} />
-      </span>
-    );
-  }
-  return (
-    <span className="phone-icon-tile" style={style}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={app.icon} alt="" draggable={false} />
-    </span>
-  );
-}
-
-function AppButton({ app, onOpen, showLabel = true }: { app: AppDefinition; onOpen: (id: AppId) => void; showLabel?: boolean }) {
-  return (
-    <button type="button" className="phone-app" data-phone-app={app.id} onClick={() => onOpen(app.id)} aria-label={showLabel ? undefined : labelFor(app)}>
-      <AppIcon app={app} />
-      {showLabel && <span className="phone-app-label">{labelFor(app)}</span>}
-    </button>
-  );
 }
 
 // ─── Status bar ──────────────────────────────────────────────────────────────
@@ -115,8 +76,8 @@ function StatusSide({ className, label, onClick, children }: { className: string
   return <button type="button" className={className} onClick={onClick} aria-label={label}>{children}</button>;
 }
 
-/** The top of the screen: time, the Dynamic Island, then signal, Wi-Fi and battery. Tap or pull down the
- *  left side for Notification Center and the right side for Control Center. */
+/** The top of the screen: time, room for the Dynamic Island, then signal, Wi-Fi and battery. Tap or pull down
+ *  the left side for Notification Center and the right side for Control Center. */
 export function PhoneStatusBar({ tone, showTime = true, onNotifications, onControl }: {
   tone: PhoneTone;
   showTime?: boolean;
@@ -156,8 +117,8 @@ export function PhoneStatusBar({ tone, showTime = true, onNotifications, onContr
 }
 
 // ─── Home Screen ─────────────────────────────────────────────────────────────
-/** The row of apps on the first page, under the greeting and widgets. The rest are a page to the right. */
-const FIRST_PAGE: AppId[] = ["terminal", "resume", "github", "linkedin"];
+/** The apps on the first page, under the greeting and widgets. The rest are a page to the right. */
+const FIRST_PAGE: AppId[] = ["app-store", "terminal", "resume", "photos", "github", "linkedin", "music", "system-settings"];
 
 const WELCOME = [
   { text: "Hola, I’m Adwaith! Welcome to my", className: "phone-welcome-subtitle" },
@@ -181,13 +142,22 @@ function PhoneWelcome() {
 }
 
 /** The Home Screen: pages you swipe between, the Spotlight pill (which shows the page dots while you
- *  swipe, as on iOS) and the Dock. Pull down on a page for Spotlight. */
-export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpen: (id: AppId) => void; onSearch: () => void }) {
+ *  swipe, as on iOS) and the Dock. Pull down on a page for Spotlight, hold an app for its shortcuts, and swipe up from
+ *  the Dock for the app switcher. */
+export function PhoneHome({ hidden, onOpen, onSearch, onSwitcher }: { hidden: boolean; onOpen: (id: AppId) => void; onSearch: () => void; onSwitcher: () => void }) {
   const pages = [apps(FIRST_PAGE), PHONE_APPS.filter((app) => !DOCK.includes(app.id) && !FIRST_PAGE.includes(app.id))];
+  const dark = useIsDark();
   const [page, setPage] = useState(0);
   const [paging, setPaging] = useState(false);
+  const [held, setHeld] = useState<{ app: AppDefinition; box: DOMRect; actions: AppAction[] } | null>(null);
   const timers = useRef({ settle: 0, wheel: 0 });
   const pull = useRef<{ x: number; y: number; id: number } | null>(null);
+  const lift = useRef<{ x: number; y: number; id: number } | null>(null);
+  const showActions = (app: AppDefinition, tile: HTMLElement) => {
+    pull.current = null;
+    lift.current = null;
+    setHeld({ app, box: tile.getBoundingClientRect(), actions: appActions(app.id, onOpen, dark) });
+  };
 
   useEffect(() => {
     const pending = timers.current;
@@ -225,6 +195,17 @@ export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpe
   };
   const endPull = () => { pull.current = null; };
 
+  const onDockDown = (event: PointerEvent<HTMLElement>) => {
+    lift.current = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+  };
+  const onDockMove = (event: PointerEvent<HTMLElement>) => {
+    const from = lift.current;
+    if (from?.id !== event.pointerId) return;
+    const up = from.y - event.clientY;
+    if (up > 44 && up > Math.abs(event.clientX - from.x)) { lift.current = null; onSwitcher(); }
+  };
+  const endLift = () => { lift.current = null; };
+
   return (
     <section className="phone-home" aria-label="Home Screen" inert={hidden} aria-hidden={hidden || undefined}>
       <div
@@ -249,7 +230,7 @@ export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpe
               </>
             )}
             <div className="phone-grid">
-              {list.map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} />)}
+              {list.map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} onHold={showActions} />)}
             </div>
           </div>
         ))}
@@ -260,69 +241,15 @@ export function PhoneHome({ hidden, onOpen, onSearch }: { hidden: boolean; onOpe
           {pages.map((_, index) => <i key={index} className={index === page ? "is-current" : undefined} />)}
         </span>
       </button>
-      <nav className="phone-dock" aria-label="Dock">
-        {apps(DOCK).map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} showLabel={false} />)}
+      <nav className="phone-dock" aria-label="Dock" onPointerDown={onDockDown} onPointerMove={onDockMove} onPointerUp={endLift} onPointerCancel={endLift}>
+        {apps(DOCK).map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} onHold={showActions} showLabel={false} />)}
       </nav>
+      {held && <PhoneQuickActions {...held} onClose={() => setHeld(null)} />}
     </section>
   );
 }
 
-// ─── Dynamic Island alerts ───────────────────────────────────────────────────
-/** The Dynamic Island growing to show a short message, as iOS does for Silent Mode, then shrinking back. */
-export function PhoneIslandAlert({ icon, text, onDone }: { icon: ReactNode; text: string; onDone: () => void }) {
-  const [leaving, setLeaving] = useState(false);
-  const doneRef = useRef(onDone);
-  useEffect(() => { doneRef.current = onDone; });
-  useEffect(() => {
-    const timers = [window.setTimeout(() => setLeaving(true), 2600), window.setTimeout(() => doneRef.current(), 2950)];
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
-  return (
-    <div className={`phone-island-alert${leaving ? " is-leaving" : ""}`} role="status">
-      <span className="phone-island-alert-icon" aria-hidden="true">{icon}</span>
-      <span>{text}</span>
-    </div>
-  );
-}
-
-// ─── Spotlight ───────────────────────────────────────────────────────────────
-export function PhoneSearch({ onClose, onOpen }: { onClose: () => void; onOpen: (id: AppId) => void }) {
-  const [query, setQuery] = useState("");
-  usePhoneBack(true, onClose, BACK_LEVEL.overlay);
-  const text = query.trim().toLowerCase();
-  const results = text
-    ? PHONE_APPS.filter((app) => `${labelFor(app)} ${app.name}`.toLowerCase().includes(text))
-    : apps(SUGGESTIONS);
-
-  return (
-    <div className="phone-search" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
-      <div className="phone-search-bar">
-        <label>
-          <Search size={16} strokeWidth={2.4} />
-          <input
-            type="search"
-            value={query}
-            placeholder="Search"
-            aria-label="Search apps"
-            enterKeyHint="go"
-            autoFocus
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter" && results[0]) onOpen(results[0].id); }}
-          />
-        </label>
-        <button type="button" onClick={onClose}>Cancel</button>
-      </div>
-      <h2>{text ? "Apps" : "Siri Suggestions"}</h2>
-      {results.length > 0
-        ? <div className="phone-search-grid">{results.map((app) => <AppButton key={app.id} app={app} onOpen={onOpen} />)}</div>
-        : <p className="phone-search-empty">No Results</p>}
-    </div>
-  );
-}
-
 // ─── Lock Screen ─────────────────────────────────────────────────────────────
-export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /**
  * A screen you push up and away, like the Lock Screen and Notification Center: it follows the finger
  * (through --lift, which its CSS turns into a transform) and `onLift` runs once it's pushed far enough.
@@ -370,9 +297,23 @@ export function LockClock() {
   );
 }
 
-/** Swipe up (or tap) to unlock. The screen follows the finger and slides away over the Home Screen. */
+/** Flashlight and Camera, at the bottom of the Lock Screen and Notification Center (which hides them while
+ *  notifications are passing over them). */
+export function LockControls({ onCamera, hidden }: { onCamera: () => void; hidden?: boolean }) {
+  const torch = useTorch();
+  return (
+    <div className={`phone-lock-controls${hidden ? " is-hidden" : ""}`}>
+      <button type="button" className={torch.on ? "is-on" : undefined} aria-label="Flashlight" aria-pressed={torch.on} onClick={toggleTorch}>
+        <Flashlight size={21} strokeWidth={2} fill={torch.on ? "currentColor" : "none"} />
+      </button>
+      <button type="button" aria-label="Open Gallery" onClick={onCamera}><Camera size={21} strokeWidth={2} /></button>
+    </div>
+  );
+}
+
+/** Swipe up (or tap) to unlock. The screen follows the finger and slides away over the Home Screen, while Face ID
+ *  runs in the Dynamic Island (which also holds the padlock). */
 export function PhoneLockScreen({ onReveal, onUnlock }: { onReveal: () => void; onUnlock: (appId?: AppId) => void }) {
-  const [torch, setTorch] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   const unlock = (appId?: AppId) => {
@@ -388,14 +329,9 @@ export function PhoneLockScreen({ onReveal, onUnlock }: { onReveal: () => void; 
   return (
     <section className={`phone-lock${leaving ? " is-leaving" : ""}`} aria-label="Lock Screen" {...gesture}>
       <PhoneStatusBar tone="light" showTime={false} />
-      <Lock className="phone-lock-padlock" size={15} strokeWidth={2.6} aria-hidden="true" />
       <LockClock />
-      <div className="phone-lock-controls">
-        <button type="button" className={torch ? "is-on" : undefined} aria-label="Flashlight" aria-pressed={torch} onClick={() => setTorch((on) => !on)}>
-          <Flashlight size={21} strokeWidth={2} />
-        </button>
-        <button type="button" aria-label="Open Gallery" onClick={() => unlock("photos")}><Camera size={21} strokeWidth={2} /></button>
-      </div>
+      <LiveActivities onOpenApp={unlock} />
+      <LockControls onCamera={() => unlock("photos")} />
       <button type="button" className="phone-lock-hint" onClick={() => unlock()}>Swipe up to open</button>
       <span className="phone-home-indicator" aria-hidden="true" />
     </section>
@@ -403,30 +339,71 @@ export function PhoneLockScreen({ onReveal, onUnlock }: { onReveal: () => void; 
 }
 
 // ─── Home indicator ──────────────────────────────────────────────────────────
+/** How long to rest part way through a swipe up, or on the bar itself, for the app switcher. */
+const REST_MS = 240;
+const HOLD_MS = 480;
+
 /** The bar along the bottom of an open app: swipe up from it, or click it, to go back to the Home Screen
- *  (or, in Notification Center, to put it away). */
-export function HomeIndicator({ tone, onHome, label = "Go to Home Screen", hint = "Swipe up to go Home" }: {
-  tone: PhoneTone; onHome: () => void; label?: string; hint?: string;
+ *  (or, in Notification Center, to put it away). Under an app, that follows the finger (`onLift`, with how far it has
+ *  moved sideways and up), and stopping part way opens the app switcher. So does holding the bar down. */
+export function HomeIndicator({ tone, onHome, onLift, onPutBack, onSwitcher, label = "Go to Home Screen", hint = "Swipe up to go Home" }: {
+  tone: PhoneTone; onHome: () => void; onLift?: (dx: number, lift: number) => void; onPutBack?: () => void; onSwitcher?: () => void; label?: string; hint?: string;
 }) {
-  const start = useRef<{ y: number; id: number; onBar: boolean } | null>(null);
+  const start = useRef<{ x: number; y: number; id: number; onBar: boolean; lifted: boolean; rest: number } | null>(null);
+  useEffect(() => () => window.clearTimeout(start.current?.rest), []);
+
+  /** Opens the switcher if the finger stays put for this long. */
+  const restFor = (ms: number) => {
+    const from = start.current;
+    if (!from || !onSwitcher) return;
+    window.clearTimeout(from.rest);
+    from.rest = window.setTimeout(() => {
+      start.current = null;
+      navigator.vibrate?.(8);
+      onSwitcher();
+    }, ms);
+  };
+  const letGo = (id: number) => {
+    const from = start.current;
+    if (from?.id !== id) return null;
+    window.clearTimeout(from.rest);
+    start.current = null;
+    return from;
+  };
+
   return (
     <div
       className={`phone-home-zone is-${tone}`}
       onPointerDown={(event) => {
-        start.current = { y: event.clientY, id: event.pointerId, onBar: (event.target as HTMLElement).classList.contains("phone-home-indicator") };
+        const onBar = (event.target as HTMLElement).classList.contains("phone-home-indicator");
+        start.current = { x: event.clientX, y: event.clientY, id: event.pointerId, onBar, lifted: false, rest: 0 };
         event.currentTarget.setPointerCapture(event.pointerId);
+        if (onBar) restFor(HOLD_MS);
       }}
       onPointerMove={(event) => {
         const from = start.current;
-        if (from?.id === event.pointerId && from.y - event.clientY > 24) { start.current = null; onHome(); }
+        if (from?.id !== event.pointerId) return;
+        const lift = from.y - event.clientY;
+        if (!onLift) {
+          if (lift > 24) { start.current = null; onHome(); }
+          return;
+        }
+        if (!from.lifted && lift < 8) return;
+        from.lifted = true;
+        window.clearTimeout(from.rest);
+        onLift(event.clientX - from.x, Math.max(0, lift));
+        if (lift > 70) restFor(REST_MS);
       }}
       onPointerUp={(event) => {
+        const from = letGo(event.pointerId);
+        if (!from) return;
+        const lift = from.y - event.clientY;
+        if (from.lifted) { if (lift > 28) onHome(); else onPutBack?.(); }
         // Pointer capture sends the click to this zone rather than the bar, so a tap on the bar is handled here.
-        const from = start.current;
-        start.current = null;
-        if (from?.onBar && from.id === event.pointerId && Math.abs(from.y - event.clientY) < 8) onHome();
+        else if (from.onBar && Math.abs(lift) < 8) onHome();
       }}
-      onPointerCancel={() => { start.current = null; }}
+      onPointerCancel={(event) => { if (letGo(event.pointerId)?.lifted) onPutBack?.(); }}
+      onContextMenu={(event) => { if (onSwitcher) event.preventDefault(); }}
     >
       <button type="button" className="phone-home-indicator" onClick={onHome} aria-label={label} title={hint} />
     </div>

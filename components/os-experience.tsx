@@ -1,11 +1,15 @@
 "use client";
 
-import { createElement, useCallback, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { Activity, createElement, useCallback, useEffect, useRef, useState } from "react";
 import Dock from "@/components/dock";
 import AboutThisMacModal from "@/components/about-this-mac-modal";
 import DesktopIcons from "@/components/desktop-icons";
+import DesktopMarquee from "@/components/desktop-marquee";
+import ForceQuit from "@/components/force-quit";
+import LevelHud from "@/components/level-hud";
+import ShortcutsSheet from "@/components/shortcuts-sheet";
 import Launchpad from "@/components/launchpad";
+import NotificationBanner from "@/components/notification-banner";
 import NotificationCenter, { type DesktopNotification } from "@/components/notification-center";
 import Spotlight from "@/components/spotlight";
 import Siri from "@/components/siri";
@@ -24,21 +28,39 @@ import ContextMenu from "@/components/menus/ContextMenu";
 import { WindowManagerProvider, useWindowManager } from "@/components/window-manager/store";
 import WindowLayer, { getAppComponent } from "@/components/window-manager/window-layer";
 import { MobileWindow } from "@/components/window-manager/window";
-import { PhoneHome, PhoneIslandAlert, PhoneLockScreen, PhoneSearch, PhoneStatusBar, phoneTone } from "@/components/phone";
+import { PhoneHome, PhoneLockScreen, PhoneStatusBar, phoneTone } from "@/components/phone";
+import PhoneIsland, { TorchGlow } from "@/components/phone-island";
 import { PhoneControlCenter, PhoneNotificationCenter } from "@/components/phone-panels";
+import PhonePower from "@/components/phone-power";
+import PhoneSearch from "@/components/phone-search";
+import PhoneSwitcher, { type SwitcherOrigin } from "@/components/phone-switcher";
+import { clearIslandAlert, showIslandAlert } from "@/lib/island";
+import { getMusic, pauseMusic, resumeMusic, stepTrack, stopMusic } from "@/lib/music";
+import { dropPicture, growFrom } from "@/lib/phone-apps";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
+import { requestPlace } from "@/lib/places";
 import { requestVideo } from "@/lib/player";
+import type { SearchResult } from "@/lib/search";
 import { getSettings, getWallpaper, updateSettings, useIsDark, useSettings } from "@/lib/settings";
-import { DESKTOP_APPS, LAUNCHABLE_APPS, getApp, type AppDefinition, type AppId } from "@/constants/apps";
+import type { Tile } from "@/lib/tiling";
+import { setTorch } from "@/lib/torch";
+import { DESKTOP_APPS, LAUNCHABLE_APPS, getApp, type AppId } from "@/constants/apps";
 
 type Screen = "boot" | "login" | "desktop";
 type PowerAction = "sleep" | "restart" | "shutdown";
 
-/** Notification shown when an app opens. */
+/** The width the site turns into an iPhone at. */
+const PHONE = "(max-width: 700px)";
+
+/** ⌃⌥ and one of these tiles the window in front. */
+const TILE_KEYS: Record<string, Tile> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" };
+
+/** What an app's notification says the first time it opens. */
 const LAUNCH_MESSAGES: Partial<Record<AppId, string>> = {
   finder: "Browse my projects, résumé and files.",
   safari: "Read my latest articles.",
-  photos: "A look at some of my work.",
+  photos: "Shots of my projects, and wallpapers to try on this Mac.",
+  "app-store": "Everything I’ve built, with links to the live sites and the code.",
   contact: "Say hello, I usually reply within a day.",
   terminal: "Type `help` to see what I work with.",
   spotify: "What I listen to while coding.",
@@ -157,34 +179,61 @@ function Os() {
   const [isMobile, setIsMobile] = useState(false);
   const [spotlight, setSpotlight] = useState(false);
   const [launchpad, setLaunchpad] = useState(false);
-  const [siri, setSiri] = useState(false);
-  const [panel, setPanel] = useState<"control" | "notifications" | null>(null);
-  const [mobileApp, setMobileApp] = useState<AppDefinition | null>(null);
+  /** Siri, when she's open, and what she was asked by whatever opened her. */
+  const [siri, setSiri] = useState<{ question: string } | null>(null);
+  const toggleSiri = () => setSiri((open) => (open ? null : { question: "" }));
+  const [panel, setPanel] = useState<"control" | "notifications" | "power" | null>(null);
+  /** The phone's open apps, the one used last at the end, and the one on screen. The rest stay open behind it, as on iOS. */
+  const [phoneApps, setPhoneApps] = useState<AppId[]>([]);
+  const [phoneApp, setPhoneApp] = useState<AppId | null>(null);
+  const [switcher, setSwitcher] = useState<{ from: SwitcherOrigin | null } | null>(null);
   const [showAbout, setShowAbout] = useState(false);
+  /** Help → Keyboard Shortcuts, or Force Quit: small windows of the system's own. */
+  const [dialog, setDialog] = useState<"shortcuts" | "force-quit" | null>(null);
+  /** The brightness, for a moment after a key has changed it. */
+  const [hud, setHud] = useState<{ value: number; id: number } | null>(null);
+  /** Apps opened lately on the Mac, for the Apple menu. The last one is first. */
+  const [recents, setRecents] = useState<AppId[]>([]);
   const [contextMenu, setContextMenu] = useState<{ show: boolean; x: number; y: number }>({ show: false, x: 0, y: 0 });
   const [notifications, setNotifications] = useState<DesktopNotification[]>([]);
-  /** A greeting in Notification Center once per session, added at sign-in (not during the server render). */
-  const greet = () => setNotifications((current) => current.some((item) => item.id === "welcome") ? current : [
-    { id: "welcome", appId: "finder", title: "Welcome", message: "Hi, I'm Adwaith. Open Finder to browse my projects, or Contact to get in touch.", icon: "/img/icons/finder.png", createdAt: Date.now() },
-    ...current,
-  ]);
+  const [banner, setBanner] = useState<DesktopNotification | null>(null);
+
+  /** Adds a notification to Notification Center. It arrives as a banner, unless it's `quiet` or Do Not Disturb is on. */
+  const notify = useCallback((note: Omit<DesktopNotification, "createdAt">, quiet = false) => {
+    const item = { ...note, createdAt: Date.now() };
+    setNotifications((current) => [item, ...current.filter((other) => other.id !== item.id)].slice(0, 12));
+    if (!quiet && !getSettings().focusMode) setBanner(item);
+  }, []);
+
+  /** What has been said already this visit: the welcome, and each app's introduction. */
+  const said = useRef(new Set<string>());
+  /** A welcome, once the desktop or Home Screen has settled after the first sign-in. */
+  const greet = useCallback(() => {
+    if (said.current.has("welcome")) return;
+    said.current.add("welcome");
+    const phone = window.matchMedia(PHONE).matches;
+    if (phone) notify({ id: "island", appId: "music", title: "Dynamic Island", message: "Play a song or start a timer, then go Home: it carries on at the top of the screen. Tap it there for the controls.", icon: "/img/icons/music.png" }, true);
+    window.setTimeout(() => notify({
+      id: "welcome", appId: "finder", title: "Welcome", icon: "/img/icons/finder.png",
+      message: `Hi, I’m Adwaith. Open ${phone ? "Portfolio" : "Finder"} to browse my projects, or Contact to get in touch.`,
+    }), phone ? 1700 : 1100);
+  }, [notify]);
   const settings = useSettings();
   const dark = useIsDark();
   // On a phone, Back closes Siri like anything else that's open (the other layers register themselves).
-  usePhoneBack(isMobile && siri, () => setSiri(false), BACK_LEVEL.overlay);
+  usePhoneBack(isMobile && siri !== null, () => setSiri(null), BACK_LEVEL.overlay);
   // Back at the Home Screen (or Lock Screen) doesn't leave the site straight away: the Dynamic Island asks
   // for another Back first. Home catches Back again after the next tap, since a page may only start
   // catching it after one (see lib/phone-back.ts).
   const phoneOn = isMobile && screen !== "boot";
   const [homeCatchesBack, setHomeCatchesBack] = useState(true);
-  const [exitHint, setExitHint] = useState(0);
-  usePhoneBack(phoneOn && homeCatchesBack, () => { setHomeCatchesBack(false); setExitHint(Date.now()); }, BACK_LEVEL.home);
+  usePhoneBack(phoneOn && homeCatchesBack, () => { setHomeCatchesBack(false); showIslandAlert({ kind: "exit" }, 2900); }, BACK_LEVEL.home);
   useEffect(() => {
     if (homeCatchesBack || !phoneOn) return;
     const rearm = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key === "Escape") return;
       setHomeCatchesBack(true);
-      setExitHint(0);
+      clearIslandAlert("exit");
     };
     window.addEventListener("pointerup", rearm, true);
     window.addEventListener("keydown", rearm, true);
@@ -193,11 +242,10 @@ function Os() {
       window.removeEventListener("keydown", rearm, true);
     };
   }, [homeCatchesBack, phoneOn]);
-  const { brightness, focusMode, nightShift } = settings;
-  const setBrightness = (value: number) => updateSettings({ brightness: value });
+  const { brightness, nightShift } = settings;
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 700px)");
+    const media = window.matchMedia(PHONE);
     const update = () => setIsMobile(media.matches);
     update();
     media.addEventListener("change", update);
@@ -209,7 +257,7 @@ function Os() {
     if (!getSettings().skipStartup) return;
     const frame = requestAnimationFrame(() => { setHasSession(true); setScreen("desktop"); greet(); });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [greet]);
 
   useEffect(() => {
     if (!bootBusy) return;
@@ -230,25 +278,61 @@ function Os() {
     setSpotlight(false);
     setLaunchpad(false);
     setPanel(null);
+    setSwitcher(null);
     wm.setMissionControl(false);
     setContextMenu((current) => ({ ...current, show: false }));
+  };
+
+  /** Brings an app to the screen on a phone, opening it if it isn't open yet. */
+  const showPhoneApp = (id: AppId) => {
+    setPhoneApps((open) => [...open.filter((item) => item !== id), id]);
+    setPhoneApp(id);
+  };
+  const quitPhoneApp = (id: AppId) => {
+    setPhoneApps((open) => open.filter((item) => item !== id));
+    dropPicture(id);
+    if (id === "music") stopMusic();
   };
 
   const launch = (appId: AppId) => {
     closeOverlays();
     if (appId === "launchpad") { setLaunchpad(true); return; }
-    if (appId === "siri") { setSiri(true); return; }
+    if (appId === "siri") { setSiri({ question: "" }); return; }
     // Mission Control shows the windows, which a phone doesn't have.
     if (appId === "mission-control") { if (!isMobile) wm.setMissionControl(true); return; }
+    if (appId === "trash") { requestPlace("finder", "trash"); launch("finder"); return; }
     const app = getApp(appId);
     if (!app || app.system) return;
+    if (!isMobile) setRecents((apps) => [app.id, ...apps.filter((id) => id !== app.id)].slice(0, 8));
     // GitHub and LinkedIn are links, not windows.
     if (app.url) { window.open(app.url, "_blank", "noopener,noreferrer"); return; }
-    if (isMobile) { setMobileApp(app); return; }
-    const fresh = wm.openApp(appId);
-    if (fresh && !focusMode) {
-      const notification = { id: `${Date.now()}-${app.id}`, appId: app.id, title: app.name, message: LAUNCH_MESSAGES[app.id] ?? `${app.name} is open.`, icon: app.icon, createdAt: Date.now() };
-      setNotifications((current) => [notification, ...current].slice(0, 12));
+    if (isMobile) { showPhoneApp(app.id); return; }
+    wm.openApp(appId);
+    // An app introduces itself once.
+    const message = LAUNCH_MESSAGES[app.id];
+    if (!message || said.current.has(app.id)) return;
+    said.current.add(app.id);
+    notify({ id: `app-${app.id}`, appId: app.id, title: app.name, message, icon: app.icon });
+  };
+
+  /** Quits an app on the Mac: every window of it, on whichever desktop, and the song if it's Music. */
+  const quitApp = (id: AppId) => {
+    wm.windows.filter((item) => item.appId === id).forEach((item) => wm.closeWindow(item.id));
+    if (id === "music") stopMusic();
+  };
+  /** Finder never quits: it closes its windows and starts again. */
+  const forceQuit = (id: AppId) => {
+    quitApp(id);
+    if (id === "finder") window.setTimeout(() => wm.openApp("finder"), 420);
+  };
+
+  /** Carries out what was chosen in Spotlight. */
+  const choose = (result: SearchResult) => {
+    result.run?.();
+    if (result.open) launch(result.open);
+    else {
+      closeOverlays();
+      if (result.ask) setSiri({ question: result.ask });
     }
   };
 
@@ -258,6 +342,8 @@ function Os() {
     const keydown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.code === "Space") { event.preventDefault(); setSpotlight(true); }
       if (event.key === "Escape") { setSpotlight(false); setLaunchpad(false); setPanel(null); wm.setMissionControl(false); }
+      // (On a Mac, ⌥⌘⎋ opens the real one instead, so ⌃⌥⎋ works too.)
+      if (!isMobile && event.key === "Escape" && event.altKey && (event.metaKey || event.ctrlKey)) { event.preventDefault(); setDialog("force-quit"); }
       if (event.key === "F4") { event.preventDefault(); setLaunchpad((open) => !open); }
       // F3, or Ctrl+↑ (but not while typing, where it moves the cursor): Mission Control.
       const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true']");
@@ -273,14 +359,27 @@ function Os() {
         setSpotlight(false); setLaunchpad(false); setPanel(null);
         wm.switchDesktop(wm.desktop + (event.key === "ArrowRight" ? 1 : -1));
       }
-      if (event.altKey && event.code === "Space") { event.preventDefault(); setSiri((open) => !open); }
+      if (event.altKey && event.code === "Space") { event.preventDefault(); toggleSiri(); }
       if (event.key === "F11") {
         event.preventDefault();
         if (document.fullscreenElement) void document.exitFullscreen();
         else void document.documentElement.requestFullscreen?.();
       }
-      if (event.key === "F1") setBrightness(Math.max(20, getSettings().brightness - 10));
-      if (event.key === "F2") setBrightness(Math.min(100, getSettings().brightness + 10));
+      if (event.key === "F1" || event.key === "F2") {
+        event.preventDefault();
+        const value = Math.min(100, Math.max(20, getSettings().brightness + (event.key === "F1" ? -10 : 10)));
+        updateSettings({ brightness: value });
+        if (!isMobile) setHud((current) => ({ value: (value - 20) / 80, id: (current?.id ?? 0) + 1 }));
+      }
+      // ⌃⌥ with an arrow, F or C: tile the window in front, fill the screen with it, or centre it.
+      // (AltGr, which types letters like ć on some keyboards, can look like the same two keys.)
+      if (!isMobile && event.ctrlKey && event.altKey && !event.metaKey && !event.getModifierState("AltGraph") && wm.focusedWindow) {
+        const { id, maximized } = wm.focusedWindow;
+        const tile = TILE_KEYS[event.key];
+        if (tile) { event.preventDefault(); wm.tileWindow(id, tile); }
+        if (event.code === "KeyF") { event.preventDefault(); if (!maximized) wm.toggleMaximize(id); }
+        if (event.code === "KeyC") { event.preventDefault(); wm.centerWindow(id); }
+      }
       if (event.altKey && !event.metaKey && !event.ctrlKey) {
         const focused = wm.focusedWindow;
         if (event.code === "KeyW" && focused) { event.preventDefault(); wm.closeWindow(focused.id); }
@@ -305,19 +404,26 @@ function Os() {
   };
 
   const power = (action: PowerAction) => {
-    setSiri(false);
+    setSiri(null);
+    setBanner(null);
+    setDialog(null);
     closeOverlays();
+    setTorch(false);
+    if (action === "sleep") pauseMusic();
+    else stopMusic();
     if (action === "sleep") { setShutdown(false); setWakeOnly(true); setBootBusy(false); setScreen("boot"); return; }
     // Shut down and restart end the session: every app quits.
     wm.closeAll();
-    setMobileApp(null);
+    phoneApps.forEach(dropPicture);
+    setPhoneApps([]);
+    setPhoneApp(null);
     setHasSession(false);
     if (action === "shutdown") { setShutdown(true); setWakeOnly(false); setBootBusy(false); setScreen("boot"); }
     else { setShutdown(false); setWakeOnly(false); setScreen("boot"); setBootProgress(0); setBootBusy(true); }
   };
 
   const login = () => { setHasSession(true); setScreen("desktop"); greet(); };
-  const lock = () => { closeOverlays(); setSiri(false); setScreen("login"); };
+  const lock = () => { closeOverlays(); setSiri(null); setBanner(null); setDialog(null); setScreen("login"); };
 
   /** Carries out what Siri was asked to do. */
   const runSiriAction = (action: SiriAction) => {
@@ -325,9 +431,9 @@ function Os() {
       case "open-app": {
         const app = getApp(action.appId);
         if (!app) return;
-        if (app.id === "mission-control") { setSiri(false); if (!isMobile) wm.setMissionControl(true); return; }
+        if (app.id === "mission-control") { setSiri(null); if (!isMobile) wm.setMissionControl(true); return; }
         if (app.url) { window.open(app.url, "_blank", "noopener,noreferrer"); return; }
-        if (isMobile) { setSiri(false); setMobileApp(app); return; }
+        if (isMobile) { setSiri(null); launch(app.id); return; }
         wm.openApp(action.appId);
         return;
       }
@@ -335,17 +441,21 @@ function Os() {
       case "desktop":
         // Siri closes first, so the desktops are seen sliding past rather than behind her panel.
         if (isMobile) return;
-        setSiri(false);
+        setSiri(null);
         if (action.op === "new") wm.addDesktop(true);
         else wm.switchDesktop(action.to - 1);
+        return;
+      case "music":
+        if (action.op === "play") resumeMusic();
+        else if (action.op === "pause") pauseMusic();
+        else if (getMusic().track) stepTrack(action.op === "next" ? 1 : -1);
         return;
       case "play-video": {
         // The player picks the request up when it opens (or right away if it's already open). Siri closes first,
         // because its backdrop would sit on top of the player.
         requestVideo(action.videoId, { at: action.at, autoplay: action.autoplay });
-        setSiri(false);
-        const player = getApp("player");
-        if (isMobile && player) setMobileApp(player);
+        setSiri(null);
+        if (isMobile) launch("player");
         else wm.openApp("player");
         return;
       }
@@ -377,13 +487,12 @@ function Os() {
     }
   };
 
-  /** An alarm or timer went off: keep a record in Notification Center. */
+  /** An alarm or timer went off: keep a record in Notification Center. (It has an alert of its own, so no banner.) */
   const onRing = useCallback((ringing: Ringing) => {
-    const notification = { id: `${Date.now()}-clock`, appId: "clock", title: ringing.title, message: ringing.kind === "timer" ? "Your timer has finished." : `Alarm for ${ringing.subtitle}`, icon: "/img/icons/clock.png", createdAt: Date.now() };
-    setNotifications((current) => [notification, ...current].slice(0, 12));
-  }, []);
+    notify({ id: `clock-${Date.now()}`, appId: "clock", title: ringing.title, message: ringing.kind === "timer" ? "Your timer has finished." : `Alarm for ${ringing.subtitle}`, icon: "/img/icons/clock.png" }, true);
+  }, [notify]);
 
-  const focusedApp = wm.focusedWindow ? getApp(wm.focusedWindow.appId) : null;
+  const frontApp = getApp(wm.focusedWindow?.appId ?? "finder")!;
 
   return (
     <>
@@ -400,20 +509,35 @@ function Os() {
         >
           <div className="os-wallpaper" style={{ filter: `brightness(${brightness}%)` }} />
           {nightShift && <div className="os-night-shift" aria-hidden="true" />}
-          <Siri show={siri} onClose={() => setSiri(false)} onAction={runSiriAction} />
-          <ClockService onRing={onRing} />
+          <Siri show={siri !== null} question={siri?.question} onClose={() => setSiri(null)} onAction={runSiriAction} />
+          <ClockService showAlert={!isMobile} onRing={onRing} />
           {isMobile ? (
             <>
               {/* The Home Screen stays underneath an open app, so the app can shrink back onto its icon. */}
-              <PhoneHome hidden={Boolean(mobileApp)} onOpen={(id) => launch(id)} onSearch={() => setSpotlight(true)} />
-              {mobileApp && (
-                <MobileWindow key={mobileApp.id} app={mobileApp} tone={phoneTone(mobileApp.id, dark)} onClose={() => setMobileApp(null)} onOpenApp={(id) => launch(id)}>
-                  {createElement(getAppComponent(mobileApp.id))}
-                </MobileWindow>
-              )}
-              <PhoneStatusBar tone={phoneTone(mobileApp?.id ?? null, dark)} onNotifications={() => setPanel("notifications")} onControl={() => setPanel("control")} />
-              {spotlight && <PhoneSearch onClose={() => setSpotlight(false)} onOpen={(id) => launch(id)} />}
-              {panel === "control" && <PhoneControlCenter onClose={() => setPanel(null)} onOpenApp={(id) => launch(id)} />}
+              <PhoneHome hidden={phoneApp !== null || switcher !== null} onOpen={(id) => launch(id)} onSearch={() => setSpotlight(true)} onSwitcher={() => setSwitcher({ from: null })} />
+              {/* Every open app keeps its place while another one is on screen: what you typed, how far you scrolled. In
+                  an order that never changes, since moving an app's elements would reload the pages embedded in them. */}
+              {[...phoneApps].sort().map((id) => {
+                const app = getApp(id);
+                return app && (
+                  <Activity key={id} mode={phoneApp === id ? "visible" : "hidden"}>
+                    <MobileWindow
+                      app={app}
+                      tone={phoneTone(id, dark)}
+                      onClose={() => setPhoneApp((current) => (current === id ? null : current))}
+                      onOpenApp={(next) => launch(next)}
+                      onSwitcher={(box) => { closeOverlays(); setPhoneApp(null); setSwitcher({ from: { app: id, box } }); }}
+                    >
+                      {createElement(getAppComponent(id))}
+                    </MobileWindow>
+                  </Activity>
+                );
+              })}
+              {switcher && <PhoneSwitcher apps={phoneApps} from={switcher.from} onOpen={(id) => launch(id)} onQuit={quitPhoneApp} onClose={() => setSwitcher(null)} />}
+              {!switcher && <PhoneStatusBar tone={phoneTone(phoneApp, dark)} onNotifications={() => setPanel("notifications")} onControl={() => setPanel("control")} />}
+              {spotlight && <PhoneSearch onClose={() => setSpotlight(false)} onOpen={(id) => launch(id)} onChoose={choose} />}
+              {panel === "control" && <PhoneControlCenter onClose={() => setPanel(null)} onOpenApp={(id) => launch(id)} onPower={() => setPanel("power")} />}
+              {panel === "power" && <PhonePower onClose={() => setPanel(null)} onPowerOff={() => power("shutdown")} />}
               {panel === "notifications" && (
                 <PhoneNotificationCenter
                   notifications={notifications}
@@ -427,33 +551,52 @@ function Os() {
           ) : (
             <>
               <TopBar
-                title={focusedApp?.name ?? "Finder"}
+                app={frontApp} recents={recents} onClearRecents={() => setRecents([])}
                 wifiEnabled={settings.wifi} toggleWifi={() => updateSettings({ wifi: !settings.wifi })}
-                onOpenSpotlight={() => setSpotlight(true)} onOpenSiri={() => setSiri((open) => !open)} onOpenNotifications={() => setPanel("notifications")}
-                onOpenAbout={() => setShowAbout(true)} onOpenApp={(id) => launch(id as AppId)}
-                onPower={power} onLock={lock}
-                onForceQuit={() => { if (wm.focusedWindow) wm.closeWindow(wm.focusedWindow.id); }}
+                onOpenSpotlight={() => setSpotlight(true)} onOpenSiri={toggleSiri} onOpenNotifications={() => setPanel("notifications")}
+                onOpenAbout={() => setShowAbout(true)} onOpenShortcuts={() => setDialog("shortcuts")} onOpenApp={(id) => launch(id)} onQuitApp={quitApp}
+                onPower={power} onLock={lock} onForceQuit={() => setDialog("force-quit")}
               />
               <DesktopWelcome />
               {settings.showWidgets && <DesktopWidgets onOpenApp={(id) => launch(id)} />}
               {settings.showDesktopIcons && <DesktopIcons apps={DESKTOP_APPS} onOpen={(id) => launch(id as AppId)} onPlay={(videoId) => { requestVideo(videoId); launch("player"); }} />}
+              <DesktopMarquee />
               <WindowLayer />
-              <Dock onLaunch={launch} />
+              <Dock onLaunch={launch} onQuit={quitApp} />
               {panel === "notifications" && <NotificationCenter show notifications={notifications} onClose={() => setPanel(null)} onClear={() => setNotifications([])} onDismiss={(ids) => setNotifications((current) => current.filter((item) => !ids.includes(item.id)))} onOpenApp={(id) => launch(id as AppId)} />}
               <AboutThisMacModal show={showAbout} onClose={() => setShowAbout(false)} />
-              <Spotlight show={spotlight} apps={LAUNCHABLE_APPS} onClose={() => setSpotlight(false)} onOpen={(app) => launch(app.id)} />
+              {spotlight && <Spotlight onClose={() => setSpotlight(false)} onChoose={choose} />}
+              {dialog === "shortcuts" && <ShortcutsSheet onClose={() => setDialog(null)} />}
+              {dialog === "force-quit" && <ForceQuit onQuit={forceQuit} onClose={() => setDialog(null)} />}
+              {hud && <LevelHud key={hud.id} value={hud.value} onDone={() => setHud(null)} />}
               {launchpad && <Launchpad apps={LAUNCHABLE_APPS} onClose={() => setLaunchpad(false)} onOpen={(app) => launch(app.id)} />}
-              <ContextMenu x={contextMenu.x} y={contextMenu.y} show={contextMenu.show} onClose={() => setContextMenu((current) => ({ ...current, show: false }))} onOpenApp={(id) => launch(id as AppId)} />
+              <ContextMenu x={contextMenu.x} y={contextMenu.y} show={contextMenu.show} onClose={() => setContextMenu((current) => ({ ...current, show: false }))} onOpenApp={(id) => launch(id)} onAbout={() => setShowAbout(true)} />
             </>
+          )}
+          {banner && screen === "desktop" && panel !== "notifications" && (
+            <NotificationBanner
+              key={`${banner.id}-${banner.createdAt}`}
+              item={banner}
+              phone={isMobile}
+              onOpen={(card) => {
+                if (!banner.appId) return;
+                if (isMobile) growFrom(banner.appId as AppId, card);
+                launch(banner.appId as AppId);
+              }}
+              onDone={() => setBanner((current) => (current === banner ? null : current))}
+            />
           )}
         </div>
       )}
       {screen === "boot" && <BootScreen busy={bootBusy} progress={bootProgress} wakeOnly={wakeOnly} shutdown={shutdown} phone={isMobile} onStart={beginBoot} />}
       {screen === "login" && !isMobile && <LoginScreen onLogin={login} onPower={power} />}
       {/* The phone's Lock Screen slides up over the Home Screen, which starts rendering as it begins to move. */}
-      {screen === "login" && isMobile && <PhoneLockScreen onReveal={() => setHasSession(true)} onUnlock={(appId) => { login(); if (appId) launch(appId); }} />}
-      {phoneOn && exitHint > 0 && (
-        <PhoneIslandAlert key={exitHint} icon={<ArrowLeft size={16} strokeWidth={2.8} />} text="Go back again to exit" onDone={() => setExitHint(0)} />
+      {screen === "login" && isMobile && <PhoneLockScreen onReveal={() => { setHasSession(true); showIslandAlert({ kind: "face-id" }, 1350); }} onUnlock={(appId) => { login(); if (appId) launch(appId); }} />}
+      {phoneOn && (
+        <>
+          <TorchGlow />
+          <PhoneIsland locked={screen === "login"} covered={panel === "notifications"} openApp={phoneApp} onOpenApp={(id) => launch(id)} />
+        </>
       )}
     </>
   );

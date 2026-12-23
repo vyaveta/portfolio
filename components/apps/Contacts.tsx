@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Download, Eye, FileText, Mail, Phone, Search, UserPlus } from "lucide-react";
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
-import { PROFILE, displayPhone, shortUrl, vCard } from "@/constants/profile";
+import { PROFILE, displayPhone, shortUrl } from "@/constants/profile";
+import { copyText as copyToClipboard, saveContact } from "@/lib/contact";
 
 const GitHubIcon = ({ size = 16 }: { size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
@@ -21,14 +22,10 @@ const LinkedInIcon = ({ size = 16 }: { size?: number }) => (
 function Field({ label, value, href, copyText, external }: { label: string; value: ReactNode; href?: string; copyText?: string; external?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    if (!copyText) return;
-    try {
-      await navigator.clipboard.writeText(copyText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard blocked: the value is still selectable.
-    }
+    // If the clipboard is blocked, the value is still selectable.
+    if (!copyText || !(await copyToClipboard(copyText))) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
   };
   return (
     <div className="contacts-field">
@@ -46,13 +43,6 @@ function Field({ label, value, href, copyText, external }: { label: string; valu
 }
 
 function Card() {
-  const saveContact = () => {
-    const url = URL.createObjectURL(new Blob([vCard()], { type: "text/vcard" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: `${PROFILE.name}.vcf` });
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   const actions = [
     { label: "mail", href: `mailto:${PROFILE.email}`, icon: <Mail size={17} /> },
     { label: "call", href: `tel:${PROFILE.phone}`, icon: <Phone size={16} /> },

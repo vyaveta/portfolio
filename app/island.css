@@ -1,0 +1,234 @@
+/*
+ * The phone's Dynamic Island (components/phone-island.tsx), the flashlight's glow, and what's running as shown on
+ * the Lock Screen. Phone only. One element is the island everywhere: it springs from shape to shape, and what's
+ * inside fades across, so it always looks like the same piece of glass.
+ */
+
+:root { --island-spring: cubic-bezier(0.3, 1.28, 0.42, 1); }
+
+.phone-island-pill {
+  position: fixed;
+  top: calc((var(--phone-status-h) - 35px) / 2);
+  left: 50%;
+  z-index: 300;
+  overflow: hidden;
+  outline: none;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  translate: -50% 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    width 0.5s var(--island-spring),
+    height 0.5s var(--island-spring),
+    border-radius 0.5s var(--island-spring),
+    translate 0.5s var(--island-spring),
+    scale 0.25s ease,
+    box-shadow 0.3s ease;
+}
+
+/* It swells a little under the finger, before you've let go. */
+.phone-island-pill[role="button"]:active { scale: 1.05; }
+.phone-island-pill:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+/* A second activity sits beside it, and the pair stays centred. */
+.phone-island-pill.has-bubble { translate: calc(-50% - 21.5px) 0; }
+/* Opened out: a hairline keeps its edge visible over black apps. */
+.phone-island-pill.is-open { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 14px 44px rgba(0, 0, 0, 0.34); }
+
+.phone-island-pill.is-nudged { animation: phone-island-nudge 0.42s ease-out; }
+@keyframes phone-island-nudge { 35% { scale: 1.12 1.08; } 70% { scale: 0.985; } }
+
+/* Laid out at the size the island is growing to, so nothing reflows on the way there. */
+.phone-island-content {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  translate: -50% 0;
+  animation: phone-island-in 0.42s 0.07s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes phone-island-in { from { opacity: 0; filter: blur(9px); scale: 0.82; } }
+
+.phone-island-scrim { position: fixed; inset: 0; z-index: 299; touch-action: none; }
+
+/* ─── Compact ────────────────────────────────────────────────────────────── */
+/* What shows on either side of the camera, which takes the middle 122px. */
+.phone-island-side { display: flex; align-items: center; justify-content: center; width: calc((100% - 122px) / 2); white-space: nowrap; }
+.phone-island-side time, .phone-island-orange { color: #ff9f0a; font-variant-numeric: tabular-nums; }
+.phone-island-side time { font-size: 15px; }
+.phone-island-side time.is-paused { opacity: 0.55; }
+.phone-island-side .np-wave { height: 14px; color: #8fdbe0; }
+.phone-island-cover { width: 23px; height: 23px; border-radius: 6.5px; object-fit: cover; }
+.phone-island-blue { color: #64b5ff; }
+.phone-island-purple { color: #8583ff; }
+.phone-island-grey { color: #98989f; }
+
+.phone-island-ring { width: 21px; height: 21px; fill: none; stroke: #ff9f0a; stroke-width: 3; stroke-linecap: round; rotate: -90deg; }
+.phone-island-ring circle:first-child { stroke-opacity: 0.3; }
+.phone-island-ring circle:last-child { transition: stroke-dashoffset 0.3s linear; }
+
+.phone-island-bubble {
+  position: fixed;
+  top: calc((var(--phone-status-h) - 35px) / 2);
+  left: calc(50% + var(--phone-island-w, 122px) / 2 - 35px);
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  transition: left 0.5s var(--island-spring), scale 0.25s ease;
+  animation: phone-island-split 0.55s var(--island-spring) backwards;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-island-bubble:active { scale: 1.1; }
+.phone-island-bubble:focus { outline: none; }
+.phone-island-bubble:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+.phone-island-bubble .phone-island-cover { border-radius: 50%; }
+@keyframes phone-island-split { from { opacity: 0; transform: translateX(-34px) scale(0.6); } }
+
+/* ─── Open ───────────────────────────────────────────────────────────────── */
+.phone-island-pill .np-panel { padding: 19px 22px 12px; }
+.phone-island-pill .np-song .np-wave { height: 20px; color: #8fdbe0; }
+
+.phone-island-row { display: flex; align-items: center; gap: 11px; width: 100%; height: 100%; padding: 0 18px 0 17px; }
+
+.phone-island-round {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  transition: background 0.2s ease, scale 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-island-round.is-orange { background: rgba(255, 159, 10, 0.27); color: #ff9f0a; }
+.phone-island-round.is-blue { background: #fff; color: #0a84ff; }
+.phone-island-round:active, .phone-island-pill-button:active { scale: 0.92; }
+.phone-island-round:focus, .phone-island-pill-button:focus, .phone-island-readout:focus { outline: none; }
+.phone-island-round:focus-visible, .phone-island-pill-button:focus-visible, .phone-island-readout:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.phone-island-pill-button {
+  height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 25px;
+  background: rgba(255, 159, 10, 0.27);
+  color: #ff9f0a;
+  font: inherit;
+  font-size: 15px;
+  transition: scale 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-island-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #ff9f0a;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.phone-island-readout time { font-size: 36px; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+
+.phone-island-beam { display: flex; flex: 1; align-items: center; gap: 10px; margin-left: 5px; color: rgba(255, 255, 255, 0.72); }
+.phone-island-beam input { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 28px; margin: 0; background: none; outline: none; touch-action: none; }
+.phone-island-beam input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, #fff var(--fill), rgba(255, 255, 255, 0.24) var(--fill)); }
+.phone-island-beam input::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, #fff var(--fill), rgba(255, 255, 255, 0.24) var(--fill)); }
+.phone-island-beam input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 10px; opacity: 0; }
+.phone-island-beam input::-moz-range-thumb { width: 20px; height: 10px; border: 0; opacity: 0; }
+
+.phone-island-ringing-text { display: flex; flex: 1; flex-direction: column; min-width: 0; padding-left: 5px; }
+.phone-island-ringing-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-island-ringing-text span { color: #ff9f0a; font-size: 14px; line-height: 19px; }
+.phone-island-ringing-text strong { font-size: 21px; font-weight: 600; line-height: 26px; }
+
+/* ─── Alerts ─────────────────────────────────────────────────────────────── */
+.phone-island-pill.is-exit .phone-island-content { justify-content: flex-start; gap: 10px; padding: 0 18px 0 8px; }
+.phone-island-alert-icon { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: #0a84ff; }
+.phone-island-message { white-space: nowrap; }
+
+.phone-island-battery { display: inline-flex; align-items: center; gap: 5px; color: #34c759; font-variant-numeric: tabular-nums; }
+.phone-island-battery i { width: 25px; height: 12px; overflow: hidden; border-radius: 4px; background: rgba(52, 199, 89, 0.34); }
+.phone-island-battery b { display: block; height: 100%; border-radius: 3px; background: #34c759; }
+.phone-island-battery.is-low { color: #ff453a; }
+.phone-island-battery.is-low i { background: rgba(255, 69, 58, 0.34); }
+.phone-island-battery.is-low b { background: #ff453a; }
+
+/* Face ID: the face draws itself, then gives way to a tick. */
+.phone-island-pill.is-face-id .phone-island-content { justify-content: center; }
+.phone-face-id { width: 62px; height: 62px; fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.phone-face-id .is-face { stroke: #fff; transform-origin: center; animation: phone-face-out 0.24s 0.62s ease both; }
+.phone-face-id .is-tick { stroke: #30d158; transform-origin: center; animation: phone-face-tick 0.34s 0.72s var(--island-spring) both; }
+.phone-face-id :is(path, circle) { stroke-dasharray: 1; }
+.phone-face-id .is-face path { animation: phone-face-draw 0.5s 0.12s ease both; }
+.phone-face-id .is-tick :is(path, circle) { animation: phone-face-draw 0.36s 0.74s ease both; }
+@keyframes phone-face-draw { from { stroke-dashoffset: 1; } }
+@keyframes phone-face-out { to { opacity: 0; transform: scale(0.8); } }
+@keyframes phone-face-tick { from { opacity: 0; transform: scale(0.7); } }
+
+/* ─── Flashlight ─────────────────────────────────────────────────────────── */
+/* The light itself: it spills down from the top of the screen, over everything but the island. */
+.phone-torch {
+  position: fixed;
+  inset: 0;
+  z-index: 298;
+  background: radial-gradient(115% 46% at 50% -5%, rgba(255, 252, 240, 0.95), rgba(255, 249, 230, 0.5) 38%, rgba(255, 244, 214, 0.14) 72%, rgba(255, 240, 205, 0) 100%);
+  opacity: var(--beam, 0.7);
+  pointer-events: none;
+  animation: phone-fade-in 0.25s ease both;
+}
+
+/* ─── On the Lock Screen ─────────────────────────────────────────────────── */
+/* What's running, as cards above the Flashlight and Camera buttons, and first in Notification Center. */
+.phone-live-list { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; width: 100%; }
+.phone-lock > .phone-live-list { position: absolute; right: 0; bottom: 116px; left: 0; padding: 0 10px; }
+
+.phone-live {
+  border-radius: 28px;
+  background: rgba(20, 20, 24, 0.46);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 8px 26px rgba(0, 0, 0, 0.14);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7);
+  backdrop-filter: blur(28px) saturate(1.7);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+}
+
+.phone-live .np-panel { padding: 16px 18px 10px; }
+.phone-live .phone-island-row { height: 78px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-island-pill,
+  .phone-island-bubble { transition: none; animation: none; }
+  .phone-island-content,
+  .phone-face-id,
+  .phone-face-id * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+  .phone-face-id .is-face { display: none; }
+}

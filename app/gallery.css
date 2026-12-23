@@ -1,0 +1,161 @@
+/*
+ * The Gallery (components/apps/Gallery.tsx), dressed like Photos: a sidebar of albums beside a grid on the Mac, a grid
+ * three across with albums along the bottom on the phone, and a viewer that fills the window.
+ */
+.app-window.gallery-window {
+  --gallery-sidebar-width: 190px;
+  --gallery-bg: #fff;
+  --gallery-sidebar: rgba(236, 236, 238, 0.86);
+  --gallery-text: #1d1d1f;
+  --gallery-muted: #7c7c82;
+  --gallery-line: rgba(0, 0, 0, 0.1);
+  --gallery-hover: rgba(0, 0, 0, 0.05);
+  --gallery-fill: rgba(118, 118, 128, 0.13);
+  background: var(--gallery-bg);
+  color: var(--gallery-text);
+}
+
+:root[data-theme="dark"] .app-window.gallery-window {
+  --gallery-bg: #1e1e1e;
+  --gallery-sidebar: rgba(44, 44, 46, 0.86);
+  --gallery-text: #f5f5f7;
+  --gallery-muted: #9a9aa0;
+  --gallery-line: rgba(255, 255, 255, 0.12);
+  --gallery-hover: rgba(255, 255, 255, 0.07);
+  --gallery-fill: rgba(118, 118, 128, 0.3);
+}
+
+/* ─── Title bar ──────────────────────────────────────────────────────────── */
+.app-window-titlebar.gallery-titlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 52px;
+  padding: 0 16px 0 18px;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+}
+
+/* The grey that windows.css gives title bars in Dark would run across the sidebar as well. */
+:root[data-theme="dark"] .gallery-window .app-window-titlebar.gallery-titlebar { background: transparent; }
+
+.gallery-titlebar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 var(--gallery-sidebar-width);
+  z-index: -1;
+  border-bottom: 0.5px solid var(--gallery-line);
+  background: color-mix(in srgb, var(--gallery-bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+
+/* Beside the traffic lights' end of the bar instead of in the middle of it, where macosstyle.css puts a title. */
+.app-window-titlebar > .gallery-title { position: absolute; left: calc(var(--gallery-sidebar-width) + 20px); translate: none; max-width: 44%; overflow: hidden; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-titlebar.is-viewing > .gallery-title { left: calc(var(--gallery-sidebar-width) + 56px); }
+.gallery-back { position: absolute; left: calc(var(--gallery-sidebar-width) + 14px); display: grid; place-items: center; width: 32px; height: 32px; padding: 0 2px 0 0; border: 0; border-radius: 50%; background: var(--gallery-fill); color: inherit; }
+.gallery-count { margin-left: auto; color: var(--gallery-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.gallery-zoom { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--gallery-muted); }
+
+.gallery-zoom input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 110px;
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+  outline: none;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--gallery-fill) var(--fill));
+}
+
+.gallery-zoom input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.12); }
+.gallery-zoom input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.gallery-zoom input:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+
+/* ─── Albums and grid ────────────────────────────────────────────────────── */
+.gallery-layout { display: flex; flex: 1; min-height: 0; }
+.gallery-sidebar { flex-shrink: 0; width: var(--gallery-sidebar-width); padding: 52px 10px 12px; overflow-y: auto; border-right: 1px solid var(--gallery-line); background: var(--gallery-sidebar); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+.gallery-sidebar h4 { margin: 4px 0 5px 9px; color: var(--gallery-muted); font-size: 11px; font-weight: 700; }
+
+.gallery-nav { display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; }
+.gallery-nav svg { flex-shrink: 0; color: var(--accent); }
+.gallery-nav small { margin-left: auto; color: var(--gallery-muted); font-size: 12px; }
+.gallery-nav:hover { background: var(--gallery-hover); }
+.gallery-nav.is-selected { background: rgba(0, 0, 0, 0.09); font-weight: 500; }
+:root[data-theme="dark"] .gallery-nav.is-selected { background: rgba(255, 255, 255, 0.12); }
+
+.gallery-content { flex: 1; min-width: 0; padding: 66px 16px 16px; overflow-y: auto; }
+.gallery-content[hidden] { display: none; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--thumb)), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gallery-grid button { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: 8px; background: var(--gallery-fill); -webkit-tap-highlight-color: transparent; }
+.gallery-grid img { object-fit: cover; -webkit-user-drag: none; }
+.gallery-grid button:focus { outline: none; }
+.gallery-grid button:is([aria-pressed="true"], :focus-visible) { box-shadow: 0 0 0 3px var(--gallery-bg), 0 0 0 6px var(--accent); }
+
+.gallery-length { position: absolute; right: 7px; bottom: 6px; display: inline-flex; align-items: center; gap: 4px; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.gallery-total { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 20px 0 2px; color: var(--gallery-muted); font-size: 12px; }
+
+/* ─── Viewer ─────────────────────────────────────────────────────────────── */
+.gallery-viewer { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; padding-top: 52px; animation: gallery-in 0.26s ease backwards; }
+
+@keyframes gallery-in { from { opacity: 0; transform: scale(0.97); } }
+
+.gallery-strip { display: flex; flex: 1; min-height: 0; overflow: auto hidden; outline: none; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.gallery-strip::-webkit-scrollbar { display: none; }
+.gallery-strip figure { position: relative; display: grid; flex: 0 0 100%; place-items: center; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.gallery-strip img { padding: 18px; object-fit: contain; }
+
+.gallery-play { position: relative; display: grid; place-items: center; width: 76px; height: 76px; padding: 0 0 0 5px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.4); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: #fff; transition: scale 0.15s ease; }
+.gallery-play:active { scale: 0.94; }
+
+.gallery-step { position: absolute; top: calc(50% - 10px); right: 14px; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--gallery-bg) 60%, transparent); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16), 0 0 0 0.5px var(--gallery-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); color: inherit; opacity: 0; transition: opacity 0.18s ease; }
+.gallery-step.is-back { right: auto; left: 14px; }
+.gallery-viewer:hover .gallery-step,
+.gallery-step:focus-visible { opacity: 1; }
+
+.gallery-caption { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 16px 11px 20px; border-top: 0.5px solid var(--gallery-line); }
+.gallery-caption > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.gallery-caption :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-caption strong { font-size: 13px; font-weight: 600; line-height: 18px; }
+.gallery-caption small { color: var(--gallery-muted); font-size: 12px; line-height: 16px; }
+
+.gallery-action { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--gallery-fill); color: inherit; font: inherit; font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.gallery-action:not(:disabled):hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.gallery-action:disabled { opacity: 0.6; }
+
+.gallery-window :is(.gallery-nav, .gallery-action, .gallery-back, .gallery-play, .gallery-step, .gallery-tabs button):focus { outline: none; }
+.gallery-window :is(.gallery-nav, .gallery-action, .gallery-back, .gallery-play, .gallery-step, .gallery-tabs button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ─── On a phone ─────────────────────────────────────────────────────────── */
+.app-window.is-mobile.gallery-window { --gallery-sidebar-width: 0px; }
+:root[data-theme="dark"] .app-window.is-mobile.gallery-window { --gallery-bg: #000; }
+
+.app-window.is-mobile .gallery-titlebar { height: 48px; padding: 0; }
+.app-window.is-mobile .gallery-titlebar:not(.is-viewing) { display: none; }
+.app-window.is-mobile .gallery-titlebar::before { display: none; }
+.app-window.is-mobile .gallery-titlebar.is-viewing .gallery-title { right: 64px; left: 64px; max-width: none; font-size: 16px; font-weight: 600; text-align: center; }
+.app-window.is-mobile .gallery-back { left: 14px; width: 40px; height: 40px; -webkit-tap-highlight-color: transparent; }
+
+.app-window.is-mobile .gallery-content { padding: 4px 0 calc(var(--phone-home-h) + 64px); overscroll-behavior: contain; scrollbar-width: none; }
+.app-window.is-mobile .gallery-content::-webkit-scrollbar { display: none; }
+.app-window.is-mobile .gallery-content h1 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 20px 12px; font-size: 34px; font-weight: 700; line-height: 41px; }
+.app-window.is-mobile .gallery-content h1 small { color: var(--gallery-muted); font-size: 15px; font-weight: 500; }
+.app-window.is-mobile .gallery-grid { grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.app-window.is-mobile .gallery-grid button { border-radius: 0; }
+
+.app-window.is-mobile .gallery-viewer { padding-top: 48px; }
+.app-window.is-mobile .gallery-strip img { padding: 0; }
+.app-window.is-mobile .gallery-caption { padding: 10px 16px calc(var(--phone-home-h) + 6px); border-top: 0; }
+.app-window.is-mobile .gallery-caption strong { font-size: 16px; line-height: 21px; }
+.app-window.is-mobile .gallery-caption small { font-size: 13px; }
+.app-window.is-mobile .gallery-action { height: 36px; font-size: 15px; }
+
+/* Each as wide as its label plus an even share of the rest, so "Wallpapers" has room on the narrowest phones. */
+.gallery-tabs button { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 4px; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.gallery-tabs .is-selected { background: rgba(127, 127, 127, 0.24); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-viewer { animation: none; }
+}

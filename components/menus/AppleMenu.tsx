@@ -1,12 +1,16 @@
 "use client";
 
 import { Clock, Info, LockKeyhole, LogOut, Moon, Power, RotateCw, Settings } from "lucide-react";
-import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover } from "@/components/menus/base";
+import { MenuDivider, MenuItem, MenuItemGroup, MenuPopover, SubMenu } from "@/components/menus/base";
+import { getApp, type AppId } from "@/constants/apps";
 
 type AppleMenuProps = {
   onClose: () => void;
   onAbout: () => void;
-  onOpenApp: (id: string) => void;
+  onOpenApp: (id: AppId) => void;
+  /** Apps opened lately, the last one first. */
+  recents: AppId[];
+  onClearRecents: () => void;
   onPower: (action: "sleep" | "restart" | "shutdown") => void;
   onLock: () => void;
   onForceQuit: () => void;
@@ -14,7 +18,7 @@ type AppleMenuProps = {
 
 const ICON = { size: 15, strokeWidth: 1.9 };
 
-export default function AppleMenu({ onClose, onAbout, onOpenApp, onPower, onLock, onForceQuit }: AppleMenuProps) {
+export default function AppleMenu({ onClose, onAbout, onOpenApp, recents, onClearRecents, onPower, onLock, onForceQuit }: AppleMenuProps) {
   const run = (action: () => void) => { onClose(); action(); };
   return (
     <MenuPopover className="apple-menu">
@@ -25,7 +29,18 @@ export default function AppleMenu({ onClose, onAbout, onOpenApp, onPower, onLock
       <MenuItemGroup>
         <MenuItem icon={<Settings {...ICON} />} onClick={() => run(() => onOpenApp("system-settings"))}>System Settings…</MenuItem>
         <MenuItem onClick={() => run(() => onOpenApp("app-store"))}>App Store…</MenuItem>
-        <MenuItem icon={<Clock {...ICON} />} disabled submenu>Recent Items</MenuItem>
+        <SubMenu label="Recent Items" icon={<Clock {...ICON} />} disabled={!recents.length}>
+          <p className="mac-menu-heading">Applications</p>
+          <MenuItemGroup>
+            {recents.map((id) => {
+              const app = getApp(id);
+              // eslint-disable-next-line @next/next/no-img-element
+              return app && <MenuItem key={id} icon={<img src={app.icon} alt="" />} onClick={() => run(() => onOpenApp(id))}>{app.name}</MenuItem>;
+            })}
+          </MenuItemGroup>
+          <MenuDivider />
+          <MenuItemGroup><MenuItem onClick={() => run(onClearRecents)}>Clear Menu</MenuItem></MenuItemGroup>
+        </SubMenu>
       </MenuItemGroup>
       <MenuDivider />
       <MenuItemGroup>
