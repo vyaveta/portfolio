@@ -88,7 +88,7 @@ const nextJoke = (): SiriReply => {
 
 const HELP_TEXT = [
   "Here's some of what I can do:",
-  "• About Adwaith: “What are his skills?”, “Does he know Redux?”, “Tell me about the Netflix clone”, “Email him”",
+  "• About Adwaith: “What are his skills?”, “Does he know Redux?”, “Tell me about Clock Work”, “Email him”",
   "• Apps: “Open Notes”, “Show me his GitHub”",
   "• Windows: “Show all windows”, “New desktop”, “Go to desktop 2”",
   "• Settings: “Dark mode”, “Volume 40%”, “Make the Dock bigger”, “Purple accent”, “Next wallpaper”",

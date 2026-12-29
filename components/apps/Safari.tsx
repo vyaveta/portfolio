@@ -13,7 +13,7 @@ interface SafariState {
 }
 
 /** His projects with a live site, which Safari can open in place (not this one: that would be Safari in Safari). */
-const PROJECT_ICONS: Record<string, string> = { "n8n-clone": "⚙️", "iteration-zero": "🎓", "netflix-clone": "🎬", "payment-calculator": "🧮" };
+const PROJECT_ICONS: Record<string, string> = { "clock-work": "⚙️", "iteration-zero": "🎓" };
 
 const FAVORITES = [
   { id: "my-github", title: "GitHub", icon: "🐙", link: PROFILE.github },

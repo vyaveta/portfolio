@@ -86,6 +86,11 @@ body {
     animation: os-soft-pulse 2s ease-in-out infinite;
   }
 
+  .os-boot-skip {
+    @apply fixed bottom-12 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white/20;
+    cursor: pointer;
+  }
+
   .os-boot-progress {
     @apply absolute top-[58%] h-1 w-48 overflow-hidden rounded-full bg-white/15 sm:w-56;
   }

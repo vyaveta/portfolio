@@ -21,7 +21,7 @@ import {
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { useWindowManager } from "@/components/window-manager/store";
 import { PROFILE } from "@/constants/profile";
-import { EDUCATION, EXPERIENCE, FOCUS } from "@/constants/resume";
+import { companyName, EDUCATION, EXPERIENCE, FOCUS } from "@/constants/resume";
 import { PANELS, panelInfo, type PanelInfo } from "@/constants/settings-panels";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import { usePlaceRequest } from "@/lib/places";
@@ -404,7 +404,7 @@ function AccountPanel() {
       </div>
       <Section>
         <Row label="Focus">{FOCUS.join(" · ")}</Row>
-        <Row label={EXPERIENCE[0].company} description={EXPERIENCE[0].role}>{EXPERIENCE[0].from} – {EXPERIENCE[0].to}</Row>
+        <Row label={companyName(EXPERIENCE[0])} description={EXPERIENCE[0].role}>{EXPERIENCE[0].from} – {EXPERIENCE[0].to}</Row>
         <Row label={EDUCATION[0].school} description={EDUCATION[0].course}>{EDUCATION[0].from} – {EDUCATION[0].to}</Row>
       </Section>
       <Section>

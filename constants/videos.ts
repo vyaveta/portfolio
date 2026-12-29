@@ -45,7 +45,7 @@ export const VIDEOS: VideoItem[] = [
     poster: "/videos/clockwork-intro.jpg",
     duration: 75.07,
     size: "19.7 MB",
-    project: "n8n-clone",
+    project: "clock-work",
     url: "https://clock-work-studio.vercel.app/",
     keywords: ["clockwork", "clock work", "clock-work", "clock work studio"],
     chapters: [

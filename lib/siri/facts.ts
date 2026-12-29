@@ -15,7 +15,7 @@ export type Fact = Doc & {
   say: (now: Date) => string;
   /** Below 1 for facts that repeat what more specific ones say, so those win. */
   weight?: number;
-  /** Where it comes from, shown beneath the answer: "Résumé · ParkMate". */
+  /** Where it comes from, shown beneath the answer: "Résumé · blyp". */
   source: string;
   /** What "there", "it" and "that one" should mean after this answer. */
   about?: Pick<Memory, "job" | "project" | "school" | "video">;
@@ -44,7 +44,7 @@ function buildFacts(): Fact[] {
     facts.push({
       id: `job-${index}`,
       text: `${place} in ${job.place}, ${job.from} to ${job.to}.`,
-      tags: "job work employer career position role experience company where worked",
+      tags: `job work employer career position role experience company where worked ${job.formerly ?? ""}`,
       say: (now) => `He worked as ${job.role} at ${job.company} in ${job.place}: ${describeTenure(job, now)}. ${describeEnd(job, now)}.`,
       source: `Résumé · ${job.company}`,
       about: { job: index },

@@ -113,7 +113,7 @@ const FILESYSTEM: Record<string, FileItem[]> = {
       icon: "/img/icons/folder-generic.png",
       color: "#F5A623",
       children: [
-        { id: "resume", name: "Resume.pdf", kind: "file", ext: "pdf", size: "102 KB", date: "Dec 14", icon: "/img/icons/pdf-file.svg", href: PROFILE.resume },
+        { id: "resume", name: "Resume.pdf", kind: "file", ext: "pdf", size: "75 KB", date: "Dec 30", icon: "/img/icons/pdf-file.svg", href: PROFILE.resume },
       ],
     },
     {

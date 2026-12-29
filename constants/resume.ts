@@ -2,39 +2,40 @@
 // folder, the Terminal, Notes, System Settings and Siri all read from here: update it when the PDF changes.
 
 export const SUMMARY =
-  "Dynamic Full-Stack Developer with 3+ years of hands-on experience in building scalable web applications. " +
-  "Proven expertise in building scalable API solutions, optimizing server performance, and developing UI for multiple products. " +
-  "Boosted server speed by 60% through strategic data optimization and collaboration with business teams. " +
-  "Skilled in implementing new technologies to drive innovation and enhance user experiences.";
+  "Full-stack developer with 3+ years of hands-on experience, including an internship, building web apps end to end with React.js, Next.js, Node.js and TypeScript, using PostgreSQL and MongoDB. " +
+  "At blyp (formerly ParkMate), built a parking management system from scratch, improved server performance by 60% and helped raise app downloads by 300%. " +
+  "Mentored interns. Also built Clock Work, a workflow automation platform where people approve AI steps.";
 
 /** The short list of what he mostly works in. */
 export const FOCUS = ["React", "Next.js", "TypeScript", "Node.js"];
 
 export const SKILLS = [
-  { category: "Languages", items: ["HTML", "CSS", "JavaScript", "TypeScript", "SQL"] },
-  { category: "Frontend", items: ["React.js", "Next.js", "Vite", "Redux", "Zustand", "Shadcn UI", "Magic UI", "Tailwind CSS", "tRPC"] },
-  { category: "Backend", items: ["Node.js", "Express.js", "Payload CMS", "NestJS", "Sanity"] },
-  { category: "Database", items: ["MongoDB", "Firebase Database", "Mongoose", "Prisma", "PostgreSQL", "Neon DB"] },
-  { category: "Hosting", items: ["AWS", "Netlify", "Vercel"] },
-  { category: "Tools", items: ["Design Patterns", "UI/UX", "PWA Development", "UAT", "Postman", "Claude Code"] },
+  { category: "Languages", items: ["JavaScript", "TypeScript", "SQL", "HTML", "CSS"] },
+  { category: "Frontend", items: ["React.js", "Next.js", "Redux", "Redux Toolkit", "Zustand", "TanStack Query", "Tailwind CSS", "Shadcn UI"] },
+  { category: "Backend", items: ["Node.js", "Express.js", "NestJS", "Payload CMS", "tRPC", "REST APIs", "WebSockets", "Socket.IO", "Webhooks", "Inngest", "JWT", "OAuth", "Stripe", "Razorpay", "OpenAI API", "Claude API", "Gemini API"] },
+  { category: "Database", items: ["PostgreSQL", "MongoDB", "MySQL", "Redis", "Prisma", "Mongoose", "Firebase"] },
+  { category: "Hosting", items: ["AWS", "Vercel", "Netlify"] },
+  { category: "Tools", items: ["Claude Code", "Docker", "Git", "Sentry", "Postman", "Figma", "PWA Development", "UAT"] },
 ];
 
 export const EXPERIENCE = [
   {
     role: "Software Development Engineer",
-    company: "ParkMate",
+    company: "blyp",
+    /** What the company was called before: it's still the name many people know. */
+    formerly: "ParkMate",
     place: "Noida, Uttar Pradesh",
     from: "Oct 2023",
     to: "Jun 2026",
     highlights: [
-      "Developed and managed dashboards for all company products, streamlining operations and business workflows across the organization.",
-      "Planned and developed APIs and a dashboard from scratch for POS-enabled parking management systems, integrating Payload CMS through custom route handling and improving operational efficiency by 60%.",
-      "Automated parking rate adjustments with cron jobs and database updates, eliminating manual updates and reducing human error to 0%.",
-      "Worked on 17 projects using TypeScript, Next.js, React.js, Node.js, Payload CMS, Shadcn UI and Redux.",
-      "Boosted server performance by 60% by archiving 5.7M documents, after identifying essential data with the Business Development team.",
-      "Updated obsolete applications with legacy codebases, increasing downloads by 300% and turning them into the business's MVP.",
-      "Revamped the ParkMate web app's UI, including ads for two partner companies, and converted it into an installable PWA.",
-      "Mentored a team of interns, raising their ability to develop critical features by 40%.",
+      "Designed and built the APIs and dashboard for a POS-enabled parking management system from scratch using Payload CMS and custom route handlers, improving operational efficiency by 60%.",
+      "Improved server performance by 60% by archiving 5.7M documents and optimizing queries, working with the Business Development team to identify which data to keep.",
+      "Modernized legacy applications into core business products, contributing to a 300% increase in downloads.",
+      "Mentored a team of interns on technical skills and business context, preparing them to build critical features.",
+      "Automated parking rate changes with cron jobs, removing manual database updates and the errors they caused.",
+      "Developed and maintained the dashboards for all company products, streamlining daily operations.",
+      "Redesigned the ParkMate web app as an installable PWA, adding ad promotions for 2 partner companies.",
+      "Contributed to 17 projects using TypeScript, Next.js, React.js, Node.js, Payload CMS, Redux and shadcn/ui.",
     ],
   },
   {
@@ -44,13 +45,16 @@ export const EXPERIENCE = [
     from: "Jun 2022",
     to: "Sep 2023",
     highlights: [
+      "Created 20+ UI components and 4 REST APIs with TypeScript, Next.js, React.js and Node.js.",
       "Built and deployed an e-commerce platform from scratch in 3 months.",
-      "Built and optimized 4+ full-stack applications with the MERN stack.",
-      "Took part in workshops at least four times a week and presented project work.",
-      "Architected 20+ UI components and 4 RESTful APIs with TypeScript, Next.js, React.js and Node.",
+      "Developed and optimized 4+ full-stack applications using MongoDB, Express.js, React.js and Node.js.",
+      "Presented projects and took part in technical workshops at least 4 times a week.",
     ],
   },
 ];
+
+/** "blyp (formerly ParkMate)", for where a company is introduced. */
+export const companyName = (job: (typeof EXPERIENCE)[number]) => (job.formerly ? `${job.company} (formerly ${job.formerly})` : job.company);
 
 export type ResumeProject = {
   id: string;
@@ -64,25 +68,45 @@ export type ResumeProject = {
   keywords: string[];
 };
 
+/** The strongest first: every list on the site keeps this order. */
 export const PROJECTS: ResumeProject[] = [
   {
-    id: "portfolio",
-    name: "Portfolio Website",
-    summary: "This site: a macOS desktop on laptops and an iPhone on phones.",
-    tech: ["Next.js", "TypeScript", "Tailwind CSS", "GSAP", "Claude Code"],
-    url: "https://adwaith-kalabham.vercel.app/",
-    link: "Live Site",
-    keywords: ["portfolio website"],
-  },
-  {
-    id: "n8n-clone",
-    name: "N8N Clone",
-    summary: "AI workflow automation, built as a clone of n8n.",
-    tech: ["React", "Next.js", "Next Auth", "TypeScript", "Tailwind CSS", "tRPC", "Pusher", "Web Scraping", "Claude Code"],
+    id: "clock-work",
+    name: "Clock Work",
+    summary: "A workflow automation platform where people approve AI steps, with 40+ node types.",
+    tech: ["Next.js", "React.js", "TypeScript", "Node.js", "tRPC", "PostgreSQL", "Prisma", "Inngest", "Tailwind CSS", "Claude Code"],
     url: "https://clock-work-studio.vercel.app/",
     link: "Live Site",
     // It's branded Clock-Work Studio (see constants/videos.ts). "clock" alone isn't a keyword: "open Clock" must still open the app.
     keywords: ["n8n", "automation", "clockwork", "clock work", "clock-work", "clock work studio", "job hunt"],
+  },
+  {
+    id: "crystal-stores",
+    name: "Crystal Stores",
+    summary: "An admin dashboard for running several online stores, each with its own products, orders and REST API.",
+    tech: ["Next.js", "TypeScript", "Prisma", "MySQL", "Stripe"],
+    url: "https://github.com/vyaveta/crystal-stores-admin",
+    link: "GitHub",
+    // Not "stores": it's one typo from "store", and "open the App Store" must still open the app.
+    keywords: ["crystal", "crystal stores", "multi store"],
+  },
+  {
+    id: "reo-ai",
+    name: "Reo AI",
+    summary: "A RAG chatbot that answers questions about any web page, with streaming replies.",
+    tech: ["Next.js", "React.js", "TypeScript", "RAG", "Llama 3", "Redis"],
+    url: "https://github.com/vyaveta/reo-ai",
+    link: "GitHub",
+    keywords: ["reo", "reo ai"],
+  },
+  {
+    id: "ecommerce",
+    name: "E-commerce Platform",
+    summary: "An online store with cart, coupons, OTP login, Razorpay payments and an admin panel with sales reports.",
+    tech: ["Node.js", "Express.js", "MongoDB", "Handlebars", "Razorpay"],
+    url: "https://www.linkedin.com/posts/adwaith-vinod-a601a6244_mongodb-nodejs-hbs-activity-6993502067659018240-eG8C",
+    link: "LinkedIn Post",
+    keywords: ["ecommerce", "e-commerce", "commerce"],
   },
   {
     id: "iteration-zero",
@@ -94,22 +118,13 @@ export const PROJECTS: ResumeProject[] = [
     keywords: ["iteration"],
   },
   {
-    id: "netflix-clone",
-    name: "Netflix Clone",
-    summary: "A Netflix-style app with titles from TMDB and a YouTube player.",
-    tech: ["React", "JavaScript", "TMDB API", "YouTube Player"],
-    url: "https://qwwerty.netlify.app/",
+    id: "portfolio",
+    name: "Portfolio Website",
+    summary: "This site: a macOS desktop on laptops and an iPhone on phones.",
+    tech: ["Next.js", "TypeScript", "Tailwind CSS", "GSAP", "Claude Code"],
+    url: "https://adwaith-kalabham.vercel.app/",
     link: "Live Site",
-    keywords: ["netflix"],
-  },
-  {
-    id: "facebook-clone",
-    name: "Facebook Clone",
-    summary: "A Facebook-style social app with a TypeScript backend and JWT sign-in.",
-    tech: ["React.js", "Node.js", "TypeScript", "react-formik", "Redux", "redux-persist", "JWT", "CSS Modules"],
-    url: "https://github.com/vyaveta/crystal-fb-backend-typescript",
-    link: "GitHub",
-    keywords: ["facebook", "fb"],
+    keywords: ["portfolio website"],
   },
   {
     id: "data-structures",
@@ -120,28 +135,12 @@ export const PROJECTS: ResumeProject[] = [
     link: "GitHub",
     keywords: ["dsa", "data structures", "algorithms"],
   },
-  {
-    id: "ecommerce",
-    name: "E-commerce Platform",
-    summary: "An online store built from scratch, with Razorpay payments.",
-    tech: ["Node.js", "Express.js", "Handlebars", "JavaScript", "AJAX", "bcrypt", "Razorpay"],
-    url: "https://www.linkedin.com/posts/adwaith-vinod-a601a6244_mongodb-nodejs-hbs-activity-6993502067659018240-eG8C",
-    link: "LinkedIn Post",
-    keywords: ["ecommerce", "e-commerce", "commerce"],
-  },
-  {
-    id: "payment-calculator",
-    name: "Payment Calculator",
-    summary: "A payment calculator with charts.",
-    tech: ["Next.js", "TypeScript", "Redux", "Chart.js"],
-    url: "https://payment-calculator-ten.vercel.app/",
-    link: "Live Site",
-    // Not "calculator": "open Calculator" must still open the app.
-    keywords: ["payment", "calci"],
-  },
 ];
 
-export const EDUCATION = [{ school: "HarvardX", course: "CS50: Introduction to Computer Science", from: "Jan 2026", to: "Present" }];
+export const EDUCATION = [
+  { school: "Manipal University Jaipur (online)", course: "Bachelor of Computer Applications (BCA)", from: "Mar 2026", to: "Present" },
+  { school: "HarvardX (online)", course: "CS50: Introduction to Computer Science", from: "Jan 2026", to: "Present" },
+];
 
 /** What he's studying right now. */
-export const LEARNING = "computer science fundamentals through HarvardX CS50";
+export const LEARNING = "computer science, through an online BCA at Manipal University Jaipur and HarvardX's CS50";

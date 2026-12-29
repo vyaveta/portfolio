@@ -1,7 +1,7 @@
 // The Terminal app's files. Their contents come from constants/profile.ts and constants/resume.ts.
 
 import { PROFILE, shortUrl } from "@/constants/profile";
-import { EDUCATION, EXPERIENCE, LEARNING, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
+import { companyName, EDUCATION, EXPERIENCE, LEARNING, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
 
 export interface TerminalFile {
   id: string;
@@ -37,7 +37,7 @@ ${skills}`),
 🐙 GitHub: ${shortUrl(PROFILE.github)}
 💼 LinkedIn: ${shortUrl(PROFILE.linkedin)}`),
   ]),
-  folder("experience", "experience", EXPERIENCE.map((job) => file(`job-${job.company.toLowerCase()}`, `${job.company.toLowerCase()}.txt`, `${job.role} · ${job.company}
+  folder("experience", "experience", EXPERIENCE.map((job) => file(`job-${job.company.toLowerCase()}`, `${job.company.toLowerCase()}.txt`, `${job.role} · ${companyName(job)}
 ${job.place} · ${job.from} – ${job.to}
 
 ${job.highlights.map((line) => `• ${line}`).join("\n")}`))),
@@ -54,7 +54,7 @@ ${PROFILE.location}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 EXPERIENCE
-${EXPERIENCE.map((job) => `• ${job.role} - ${job.company} (${job.from} – ${job.to})`).join("\n")}
+${EXPERIENCE.map((job) => `• ${job.role} - ${companyName(job)} (${job.from} – ${job.to})`).join("\n")}
 
 PROJECTS
 ${PROJECTS.map((project) => `• ${project.name}`).join("\n")}

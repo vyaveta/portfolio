@@ -291,6 +291,7 @@
 
 /* Boot and lock screens sit above the desktop, which stays mounted underneath while locked. */
 .os-boot-screen { z-index: 300; }
+.os-boot-skip { z-index: 301; }
 .os-login-screen { z-index: 290; }
 
 /* ─── System Settings: values applied to the whole desktop ───────────────── */

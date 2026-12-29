@@ -25,7 +25,7 @@ export type Hit<T extends Doc> = {
   heard: string[];
   /** 0–1: how much of the question (weighted by how telling each word is) the fact covers. */
   coverage: number;
-  /** The weight of the most telling word the fact shares with the question: high for "ParkMate", low for "project". */
+  /** The weight of the most telling word the fact shares with the question: high for "blyp", low for "project". */
   telling: number;
 };
 

@@ -35,7 +35,7 @@ export type SiriReply = {
   actions?: SiriAction[];
   /** Follow-up questions shown as chips. */
   suggestions?: string[];
-  /** Where the answer comes from, shown small beneath it: "Résumé · ParkMate". */
+  /** Where the answer comes from, shown small beneath it: "Résumé · blyp". */
   source?: string;
   card?: SiriCard;
   /** Which intent answered ("search" when it came from the facts, "fallback" when nothing fit). For tests and debugging. */

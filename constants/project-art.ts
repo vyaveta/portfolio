@@ -3,7 +3,7 @@
 // entry gets a plain icon.
 
 import type { ComponentType } from "react";
-import { AppWindowMac, Binary, ChartPie, Clapperboard, GraduationCap, Hammer, ShoppingBag, UsersRound, Workflow, type LucideProps } from "lucide-react";
+import { AppWindowMac, Binary, GraduationCap, Hammer, MessagesSquare, ShoppingBag, Store, Workflow, type LucideProps } from "lucide-react";
 
 export type ProjectShot = {
   src: string;
@@ -32,12 +32,12 @@ const CLOCKWORK = "/projects/clock-work-studio";
 
 const ART: Record<string, ProjectArt> = {
   portfolio: { icon: AppWindowMac, from: "#5ac8fa", to: "#3a5bff", category: "Design" },
-  "n8n-clone": {
+  "clock-work": {
     icon: Workflow, from: "#1c2a10", to: "#0c1206", category: "Productivity",
     image: `${CLOCKWORK}/icon.png`,
     about:
-      "Live as Clock-Work Studio, a workflow tool that automates a job hunt. Build the workflow on a canvas, let it search the job boards, " +
-      "find hiring emails and write each message from your résumé, then approve every email before it sends.",
+      "Live as Clock-Work Studio, an n8n-style platform that runs workflows as background jobs. Its video shows one that automates a job hunt: " +
+      "build it on a canvas, let it search the job boards, find hiring emails and write each message from your résumé, then approve every email before it sends.",
     poster: `${CLOCKWORK}/title.jpg`,
     // Frames from the intro video.
     shots: [
@@ -49,11 +49,10 @@ const ART: Record<string, ProjectArt> = {
     ],
   },
   "iteration-zero": { icon: GraduationCap, from: "#b388ff", to: "#5e35b1", category: "Education" },
-  "netflix-clone": { icon: Clapperboard, from: "#ef3b36", to: "#7a0c12", category: "Entertainment" },
-  "facebook-clone": { icon: UsersRound, from: "#64a8ff", to: "#1456d8", category: "Social Networking" },
+  "crystal-stores": { icon: Store, from: "#64a8ff", to: "#1456d8", category: "Business" },
+  "reo-ai": { icon: MessagesSquare, from: "#5ee7b0", to: "#0b9e6b", category: "Productivity" },
   "data-structures": { icon: Binary, from: "#4b5563", to: "#111827", category: "Developer Tools" },
   ecommerce: { icon: ShoppingBag, from: "#ffb74d", to: "#f57c00", category: "Shopping" },
-  "payment-calculator": { icon: ChartPie, from: "#5ee7b0", to: "#0b9e6b", category: "Finance" },
 };
 
 const PLAIN: ProjectArt = { icon: Hammer, from: "#a1a1aa", to: "#52525b", category: "Developer Tools" };

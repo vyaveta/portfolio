@@ -18,7 +18,7 @@ import {
 import { WindowTitlebar, useWindow } from "@/components/window-manager/window";
 import { BACK_LEVEL, usePhoneBack } from "@/lib/phone-back";
 import { usePlaceRequest } from "@/lib/places";
-import { EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
+import { companyName, EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 type FolderId = "all" | "portfolio" | "personal" | "deleted";
@@ -59,7 +59,7 @@ const seedNotes = (): Note[] => {
       "portfolio", 2 * HOUR, true),
     note("about", "About me", SUMMARY, "portfolio", 5 * HOUR),
     note("experience", "Work experience",
-      EXPERIENCE.map((job) => `${job.company} · ${job.from} – ${job.to}\n${job.role}, ${job.place}`).join("\n\n"),
+      EXPERIENCE.map((job) => `${companyName(job)} · ${job.from} – ${job.to}\n${job.role}, ${job.place}`).join("\n\n"),
       "portfolio", 26 * HOUR),
     note("projects", "Projects",
       PROJECTS.map((project) => `• ${project.name}: ${project.summary}\n${project.url}`).join("\n\n"),

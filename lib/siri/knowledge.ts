@@ -5,14 +5,14 @@
 // it says so.
 
 import { PROFILE, displayPhone, shortUrl } from "@/constants/profile";
-import { EDUCATION, EXPERIENCE, FOCUS, LEARNING, PROJECTS, SKILLS, SUMMARY, type ResumeProject } from "@/constants/resume";
+import { companyName, EDUCATION, EXPERIENCE, FOCUS, LEARNING, PROJECTS, SKILLS, SUMMARY, type ResumeProject } from "@/constants/resume";
 import { VIDEOS, timestamp, videoForProject, type VideoChapter, type VideoItem } from "@/constants/videos";
 import { describeAgo, describeMonths, hasEnded, isPresent, monthsBetween, monthsSince, totalMonths } from "./dates";
 import { buildIndex, search, type Doc, type Index } from "./retrieval";
 import { sameWord } from "./text";
 
 /**
- * A typed word that is a slip of a name: "parkmat", "netflx". It has to start with the same letter, so everyday
+ * A typed word that is a slip of a name: "parkmat", "crystl". It has to start with the same letter, so everyday
  * words that happen to be one edit away ("prototype" for "Brototype") don't count.
  */
 const closeTo = (typed: string, name: string) => typed[0] === name[0] && sameWord(typed, name);
@@ -38,8 +38,8 @@ const SKILL_ALIASES: Record<string, string> = {
   react: "react", reactjs: "react", "react js": "react", nextjs: "next", "next js": "next",
   ts: "typescript", js: "javascript", node: "node", nodejs: "node", "node js": "node", nest: "nestjs", "nest js": "nestjs",
   mongo: "mongodb", postgres: "postgresql", psql: "postgresql", tailwind: "tailwind", express: "express",
-  shadcn: "shadcn", payload: "payload", neon: "neon", firebase: "firebase", claude: "claude code", pwa: "pwa",
-  ux: "ui/ux", "ui ux": "ui/ux", uiux: "ui/ux",
+  shadcn: "shadcn", payload: "payload", firebase: "firebase", claude: "claude code", pwa: "pwa",
+  openai: "openai", gemini: "gemini", rest: "rest", "rest api": "rest", websocket: "websockets", webhook: "webhooks",
 };
 
 /**
@@ -98,8 +98,8 @@ export type Project = Omit<ResumeProject, "url"> & { demo: string };
 export const projects = (): Project[] => PROJECTS.map(({ url, ...project }) => ({ ...project, demo: url }));
 
 /**
- * The project the text is about ("the netflix one", "the payment app"): by its keywords, the most of them winning.
- * With none matching exactly, a keyword with a typo still counts ("netflx", "iterations").
+ * The project the text is about ("the crystal one", "the automation app"): by its keywords, the most of them winning.
+ * With none matching exactly, a keyword with a typo still counts ("crystl", "iterations").
  */
 export function findProject(text: string): number | null {
   const padded = ` ${text} `;
@@ -131,9 +131,9 @@ export type Job = (typeof EXPERIENCE)[number];
 /** Words in a job title that say nothing about which job it is. */
 const GENERIC_ROLE_WORDS = new Set(["software", "development", "engineer", "developer", "stack", "full", "senior", "junior", "lead", "the", "and"]);
 
-/** Company names, and the words of the title that tell one job from another ("intern", "mern"). */
+/** Company names, old ones too, and the words of the title that tell one job from another ("intern", "mern"). */
 function jobNames(job: Job): { company: string[]; role: string[] } {
-  const company = [job.company.toLowerCase(), job.company.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()];
+  const company = [job.company, job.formerly ?? ""].filter(Boolean).flatMap((name) => [name.toLowerCase(), name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()]);
   const role = job.role.toLowerCase().split(/\W+/).filter((word) => word.length > 2 && !GENERIC_ROLE_WORDS.has(word));
   return { company: [...new Set(company)], role: /intern/i.test(job.role) ? [...role, "internship"] : role };
 }
@@ -160,8 +160,8 @@ export function findJob(text: string): number | null {
 
 export const jobs = (): Job[] => EXPERIENCE;
 
-/** "Software Development Engineer at ParkMate, Noida… (Oct 2023 – Jun 2026)". */
-export const experience = () => EXPERIENCE.map((job) => `${job.role} at ${job.company}, ${job.place} (${job.from} – ${job.to})`);
+/** "Software Development Engineer at blyp (formerly ParkMate), Noida… (Oct 2023 – Jun 2026)". */
+export const experience = () => EXPERIENCE.map((job) => `${job.role} at ${companyName(job)}, ${job.place} (${job.from} – ${job.to})`);
 
 /** How long a job lasted, and when: "2 years 9 months (Oct 2023 – Jun 2026)", or "2 years 2 months so far (since Oct 2023)". */
 export function describeTenure(job: Job, now = new Date()): string {
@@ -207,12 +207,14 @@ export function roughYears(months: number): string {
 // ─── Education ───────────────────────────────────────────────────────────────
 export const education = () => EDUCATION.map((item) => `${item.course} at ${item.school} (${item.from} – ${item.to})`);
 
-/** The course or school the text is about: "harvard", "cs50", "cs 50". */
+/** The course or school the text is about: "harvard", "manipal", "cs50", "cs 50", "bca". */
 export function findSchool(text: string): number | null {
   const padded = ` ${text} `;
   const found = EDUCATION.findIndex((item) => {
     const code = item.course.match(/^[A-Za-z]+\d+/)?.[0].toLowerCase();
-    const names = [item.school.toLowerCase(), item.school.toLowerCase().replace(/x$/, ""), ...(code ? [code, code.replace(/(\D+)(\d+)/, "$1 $2")] : [])];
+    const short = item.course.match(/\(([A-Z]+)\)/)?.[1].toLowerCase();
+    const school = item.school.split(" ")[0].toLowerCase();
+    const names = [school, school.replace(/x$/, ""), ...(short ? [short] : []), ...(code ? [code, code.replace(/(\D+)(\d+)/, "$1 $2")] : [])];
     return names.some((name) => padded.includes(` ${name} `) || (!name.includes(" ") && name.length >= 5 && text.split(" ").some((word) => closeTo(word, name))));
   });
   return found >= 0 ? found : null;
