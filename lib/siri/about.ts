@@ -183,7 +183,7 @@ export const ABOUT_INTENTS: Intent[] = [
         text: lines.join("\n"),
         source: "Résumé · worked out from today's date",
         card: featured ? videoCard(featured) : undefined,
-        suggestions: ["Play the intro video", "What is he learning?", "How long was he at ParkMate?"],
+        suggestions: ["Play the intro video", "What is he learning?", "How long was he at blyp?"],
       };
     },
   },
@@ -215,7 +215,7 @@ export const ABOUT_INTENTS: Intent[] = [
   },
   {
     id: "project-detail",
-    examples: ["Tell me about the Netflix clone"],
+    examples: ["Tell me about Clock Work"],
     score: (q, m) => {
       const index = findProject(q.text);
       if (index !== null) return isOpen(q) && has(q, "demo", "video") ? 0.6 : 0.9;
@@ -305,7 +305,7 @@ export const ABOUT_INTENTS: Intent[] = [
   },
   {
     id: "job-detail",
-    examples: ["What did he do at ParkMate?", "Tell me about Brototype"],
+    examples: ["What did he do at blyp?", "Tell me about Brototype"],
     score: (q, m) => {
       if (findJob(q.text) === null || asksDuration(q) || asksWhen(q)) return 0;
       if (has(q, "tell me about", "about", "what did he do", "what does he do", "what was", "role", "job", "work", "worked", "responsibilities", "duties", "did he do", "highlights", "achievements", "do at")) return 0.9;
@@ -330,7 +330,7 @@ export const ABOUT_INTENTS: Intent[] = [
   },
   {
     id: "tenure",
-    examples: ["How many years of experience does he have?", "How long was he at ParkMate?", "When did he join ParkMate?"],
+    examples: ["How many years of experience does he have?", "How long was he at blyp?", "When did he join blyp?"],
     score: (q) => {
       if (!asksDuration(q) && !asksWhen(q)) return 0;
       if (findJob(q.text) !== null || findSchool(q.text) !== null) return 0.94;
@@ -393,7 +393,7 @@ export const ABOUT_INTENTS: Intent[] = [
       return {
         text: `The numbers on his résumé:\n${shown.map((item) => `• At ${item.company}: ${item.line}`).join("\n")}`,
         source: "Résumé · Experience",
-        suggestions: [...(items.length > shown.length ? ["Tell me more"] : []), "What did he do at ParkMate?"],
+        suggestions: [...(items.length > shown.length ? ["Tell me more"] : []), "What did he do at blyp?"],
       };
     },
   },

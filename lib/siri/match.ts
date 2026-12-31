@@ -19,7 +19,7 @@ export const isOpen = (q: Query) => hasExact(q, ...COMMAND_VERBS);
 
 export const isShort = (q: Query, max = 3) => q.words.length <= max;
 
-/** A follow-up that names something new: "and in London?", "what about Docker?", "how about the netflix one". */
+/** A follow-up that names something new: "and in London?", "what about Docker?", "how about the crystal one". */
 export const isFollowUp = (q: Query) => startsWith(q, /^(and|what about|how about|ok and|also)\b/) || isShort(q, 3);
 
 /** The pronouns and names that mean Adwaith: "what does he do", "tell me about Adwaith". */

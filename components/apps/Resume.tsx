@@ -4,7 +4,7 @@ import { Download, Eye, Play } from "lucide-react";
 import { WindowTitlebar, useOpenApp } from "@/components/window-manager/window";
 import { requestVideo } from "@/lib/player";
 import { PROFILE, displayPhone } from "@/constants/profile";
-import { EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
+import { companyName, EDUCATION, EXPERIENCE, PROJECTS, SKILLS, SUMMARY } from "@/constants/resume";
 import { videoForProject } from "@/constants/videos";
 
 const external = { target: "_blank", rel: "noreferrer" } as const;
@@ -61,7 +61,7 @@ export default function Resume() {
             {EXPERIENCE.map((job) => (
               <div key={job.company} className="resume-entry">
                 <div className="resume-entry-line">
-                  <h3>{job.company}</h3>
+                  <h3>{companyName(job)}</h3>
                   <span className="resume-muted">{job.from} – {job.to}</span>
                 </div>
                 <div className="resume-entry-line resume-muted">

@@ -79,6 +79,7 @@ function BootScreen({
   shutdown,
   phone,
   onStart,
+  onSkip,
 }: {
   busy: boolean;
   progress: number;
@@ -87,23 +88,28 @@ function BootScreen({
   /** On a phone the prompt says Tap and iPhone; the laptop view keeps its own wording. */
   phone: boolean;
   onStart: () => void;
+  /** Past the startup and sign-in, straight to the projects, for whoever is in a hurry. */
+  onSkip: () => void;
 }) {
   const device = phone ? "iPhone" : "Mac";
   return (
-    <button className="os-boot-screen" onClick={onStart} disabled={busy} aria-label={shutdown ? `Power on this ${device}` : wakeOnly ? `Wake this ${device}` : `Start this ${device}`}>
-      <div className="icon-[fa6-brands--apple] text-white -mt-4 size-20 sm:size-24" />
-      {busy ? (
-        <div className="os-boot-progress" aria-label={`Starting up ${Math.round(progress)} percent`}>
-          <span style={{ width: `${progress}%` }} />
-        </div>
-      ) : phone ? (
-        <span className="os-boot-prompt">Tap to {wakeOnly ? "wake" : "turn on"}</span>
-      ) : shutdown ? (
-        <span className="os-boot-prompt">Your Mac is shut down · Click to power on</span>
-      ) : (
-        <span className="os-boot-prompt">Click to {wakeOnly ? "wake up" : "boot"}</span>
-      )}
-    </button>
+    <>
+      <button className="os-boot-screen" onClick={onStart} disabled={busy} aria-label={shutdown ? `Power on this ${device}` : wakeOnly ? `Wake this ${device}` : `Start this ${device}`}>
+        <div className="icon-[fa6-brands--apple] text-white -mt-4 size-20 sm:size-24" />
+        {busy ? (
+          <div className="os-boot-progress" aria-label={`Starting up ${Math.round(progress)} percent`}>
+            <span style={{ width: `${progress}%` }} />
+          </div>
+        ) : phone ? (
+          <span className="os-boot-prompt">Tap to {wakeOnly ? "wake" : "turn on"}</span>
+        ) : shutdown ? (
+          <span className="os-boot-prompt">Your Mac is shut down · Click to power on</span>
+        ) : (
+          <span className="os-boot-prompt">Click to {wakeOnly ? "wake up" : "boot"}</span>
+        )}
+      </button>
+      {!busy && !wakeOnly && !shutdown && <button type="button" className="os-boot-skip" onClick={onSkip}>Skip to my projects</button>}
+    </>
   );
 }
 
@@ -588,7 +594,7 @@ function Os() {
           )}
         </div>
       )}
-      {screen === "boot" && <BootScreen busy={bootBusy} progress={bootProgress} wakeOnly={wakeOnly} shutdown={shutdown} phone={isMobile} onStart={beginBoot} />}
+      {screen === "boot" && <BootScreen busy={bootBusy} progress={bootProgress} wakeOnly={wakeOnly} shutdown={shutdown} phone={isMobile} onStart={beginBoot} onSkip={() => { login(); launch("app-store"); }} />}
       {screen === "login" && !isMobile && <LoginScreen onLogin={login} onPower={power} />}
       {/* The phone's Lock Screen slides up over the Home Screen, which starts rendering as it begins to move. */}
       {screen === "login" && isMobile && <PhoneLockScreen onReveal={() => { setHasSession(true); showIslandAlert({ kind: "face-id" }, 1350); }} onUnlock={(appId) => { login(); if (appId) launch(appId); }} />}

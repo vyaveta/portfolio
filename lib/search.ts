@@ -72,7 +72,7 @@ function fit(typed: string, name: string, extra = ""): number {
   if (text.startsWith(typed)) return 92;
   const words = splitWords(text);
   if (words.some((word) => word.startsWith(typed))) return 82;
-  // Every word typed starts one of its words, in any order: "clone net" finds Netflix Clone.
+  // Every word typed starts one of its words, in any order: "store cry" finds Crystal Stores.
   const parts = splitWords(typed);
   if (parts.length > 1 && parts.every((part) => words.some((word) => word.startsWith(part)))) return 78;
   if (typed.length > 2 && text.includes(typed)) return 60;
@@ -118,7 +118,7 @@ function background(typed: string): SearchResult[] {
   return [
     ...EXPERIENCE.map((job) => ({
       id: `job-${job.company}`, title: job.company, detail: `${job.role} · ${job.from} – ${job.to}`, icon: { glyph: Briefcase, color: "#ff9f0a" }, open: "resume" as const,
-      score: fit(typed, job.company, `${job.role} job work experience ${job.place}`),
+      score: fit(typed, job.company, `${job.formerly ?? ""} ${job.role} job work experience ${job.place}`),
     })),
     ...EDUCATION.map((item) => ({
       id: `school-${item.school}`, title: item.school, detail: item.course, icon: { glyph: GraduationCap, color: "#bf5af2" }, open: "resume" as const,

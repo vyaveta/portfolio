@@ -253,7 +253,7 @@ export default function AppStore() {
                 <>
                   <h2>Suggested</h2>
                   <ul className="store-suggestions">
-                    {["Next.js", "TypeScript", "Redux", "Clone"].map((word) => (
+                    {["Next.js", "TypeScript", "Stripe", "Chatbot"].map((word) => (
                       <li key={word}><button type="button" onClick={() => setQuery(word)}><Hammer size={16} />{word}<ChevronRight size={16} /></button></li>
                     ))}
                   </ul>
